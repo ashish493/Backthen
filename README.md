@@ -6,6 +6,8 @@
 
 Backthen turns years of photos and videos into the memories you want to go back to. Search in plain words ("friends on a trip", "waterfall in the mist"), jump to the exact second inside a video, and watch your travels light up on a globe. It all runs on your computer: no uploads, no cloud, no account.
 
+**Runs on** Windows 10 or 11 (64-bit) with 8 GB RAM or more. An NVIDIA GPU is optional: without one, everything runs on the CPU and indexing is slower. No macOS or Linux app yet. [Install](#install-on-windows)
+
 ![Backthen home: search, your world in numbers, and trips as postcards that lead with the group](docs/screenshots/home.png)
 
 ## Why we built it
@@ -114,7 +116,7 @@ flowchart LR
 ```
 
 1. **Discover** every photo (JPEG, PNG, WebP, HEIC, GIF, Nikon NEF) and video (MP4, MOV, MKV, WebM, 3GP...) plus Google Takeout `.json` sidecars.
-2. **Read each file once.** On a hard drive: one sequential reader, files sorted by their physical position on disk, and byte-identical copies recognised from 128 KiB and linked without reading the rest.
+2. **Read each file once.** On a hard drive: one sequential reader, files sorted by their physical position on disk, and copies spotted from a fingerprint (file size plus the first and last 64 KiB) and linked without reading the rest. Two different files that match on all three would be treated as one; `roamingest hash` reads every file in full and reports any such case.
 3. **Decode** photos at reduced size (enough for the 224 px model input and thumbnails) and videos with *smart* exact sampling: one frame every 2 s (max 32), seeking past keyframe intervals without a target (66% fewer frames decoded, bit-identical output). HEVC goes to the GPU decoder (NVDEC).
 4. **Probe** capture time and GPS from EXIF, video container tags and Takeout sidecars, recording where each value came from.
 5. **Embed** each photo and frame with an OpenCLIP image encoder (fp16 on CUDA) in fixed-shape batches, so re-running gives bit-identical vectors.
