@@ -2,13 +2,19 @@
 
 **Find your trips, your people and your moments again, privately, on your own laptop.**
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Download for Windows](https://img.shields.io/github/v/release/ashish493/Backthen?label=download%20for%20Windows)](https://github.com/ashish493/Backthen/releases/latest)
+
+![Typing "waterfall in the mist" on the home screen brings up the waterfall photos; "tram in a street type:video" opens a video at the second the tram passes](docs/gifs/search.gif)
 
 Backthen turns years of photos and videos into the memories you want to go back to. Search in plain words ("friends on a trip", "waterfall in the mist"), jump to the exact second inside a video, and watch your travels light up on a globe. It all runs on your computer: no uploads, no cloud, no account.
 
-**Runs on** Windows 10 or 11 (64-bit) with 8 GB RAM or more. An NVIDIA GPU is optional: without one, everything runs on the CPU and indexing is slower. No macOS or Linux app yet. [Install](#install-on-windows)
+## Try it in three steps
 
-![Backthen home: search, your world in numbers, and trips as postcards that lead with the group](docs/screenshots/home.png)
+1. **Download** the installer from [Releases](https://github.com/ashish493/Backthen/releases/latest) (Windows 10/11, 64-bit, 8 GB RAM; an NVIDIA GPU is optional).
+2. **Run it.** It isn't code-signed yet, so Windows may say *"Windows protected your PC"*: click **More info → Run anyway**. The first launch sets up its own private Python and PyTorch, once (10–30 minutes, mostly the PyTorch download).
+3. **Pick a folder** of photos and videos, then type what you remember.
+
+Nothing is uploaded. No macOS or Linux app yet. Details, checksums and uninstalling: [Install on Windows](#install-on-windows).
 
 ## Why we built it
 

@@ -1,6 +1,6 @@
 // Record a short scene of the app for a README GIF: Chrome DevTools screencast frames of one page area.
 // Needs the same setup as shoot.mjs (demo engine, UI on 127.0.0.1:1420, Edge/Chrome with --remote-debugging-port=9226).
-// usage: node bench/demo/record.mjs SCENE OUT_DIR       SCENE = memories | veil | replay | indexing
+// usage: node bench/demo/record.mjs SCENE OUT_DIR       SCENE = search | memories | veil | replay | indexing
 // writes OUT_DIR/<scene>/frame-*.jpg and meta.json (frame times, crop box); make_gif.py turns that into a GIF.
 import fs from "node:fs";
 import path from "node:path";
@@ -17,7 +17,32 @@ const SCENES = {
     act: `[...document.querySelectorAll("button")].find(b => b.textContent.includes("Replay"))?.click()` },
   // the first-run indexing slideshow with sample progress
   indexing: { url: base + "&onboarding=1&ingestdemo=1", area: ".ingestshow", seconds: 10, wait: 2500 },
+  // README hero: from the home screen, type a description, see the photos; then a video opens at the matching second
+  search: { url: base, area: ".shell", width: 1280, height: 800, wait: 2500, fresh: true, run: async () => {
+    await wait(1200);                                   // a beat on the home screen first
+    const results = `document.body.innerText.includes("Best matches") && document.querySelectorAll(".tile img").length > 0`;
+    await typeSlowly(process.env.Q1 ?? "waterfall in the mist");
+    await waitFor(results);                             // the home screen has tiles too: wait for the results header
+    await wait(2800);
+    await js(`document.querySelector(".searchbox .clear")?.click()`);
+    await wait(700);
+    await typeSlowly(process.env.Q2 ?? "tram in a street type:video");
+    await waitFor(results);
+    await wait(1800);
+    await js(`document.querySelector(".tile")?.click()`);
+    await waitFor(`(() => { const v = document.querySelector("video"); return v && v.readyState >= 2; })()`);
+    await wait(900);                                    // the viewer starts at the best moment: hold it there
+    await js(`document.querySelector("video")?.pause()`);
+    await wait(2600);
+  } },
 };
+async function typeSlowly(text) {                       // one key at a time, like a person; the app searches on a pause
+  await js(`document.querySelector('.searchbox input').focus()`);
+  for (const ch of text) { await send("Input.insertText", { text: ch }); await wait(65 + Math.random() * 50); }
+}
+async function waitFor(expr, ms = 8000) {
+  for (let t = 0; t < ms && !(await js(expr)); t += 50) await wait(50);
+}
 const sc = SCENES[scene];
 const out = path.join(outRoot, scene);
 fs.rmSync(out, { recursive: true, force: true });
@@ -43,7 +68,10 @@ const send = (method, params = {}) => new Promise((r) => { const i = ++id; pendi
 const js = async (e) => (await send("Runtime.evaluate", { expression: e, returnByValue: true }))?.result?.value;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+const VW = sc.width ?? 1440, VH = sc.height ?? 900;
+await send("Page.bringToFront");                        // a hidden page doesn't advance animations
+await send("Emulation.setDeviceMetricsOverride", { width: VW, height: VH, deviceScaleFactor: 1, mobile: false });
+if (sc.fresh) { await js(`localStorage.clear()`); }     // no recent searches from earlier runs
 await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
 await send("Page.startScreencast", { format: "jpeg", quality: 85, everyNthFrame: 1 });
 await send("Page.navigate", { url: sc.url });
@@ -53,12 +81,12 @@ if (sc.scroll) {                                        // only this row on scre
   await wait(120);
 }
 if (sc.wait) await wait(sc.wait);
-const box = await js(`(() => { const b = document.querySelector(${JSON.stringify(sc.area)}).getBoundingClientRect(); return [b.x, b.y, b.width, Math.min(b.height, 900 - b.y)]; })()`);
+const box = await js(`(() => { const b = document.querySelector(${JSON.stringify(sc.area)}).getBoundingClientRect(); return [b.x, b.y, b.width, Math.min(b.height, ${VH} - b.y)]; })()`);
 recording = true; t0 = Date.now();
 if (sc.act) await js(sc.act);
-await wait(sc.seconds * 1000);
+if (sc.run) await sc.run(); else await wait(sc.seconds * 1000);
 recording = false;
 await send("Page.stopScreencast");
-fs.writeFileSync(path.join(out, "meta.json"), JSON.stringify({ scene, box, frames }, null, 1));
-console.log(scene, frames.length, "frames over", sc.seconds, "s, area", box.map(Math.round));
+fs.writeFileSync(path.join(out, "meta.json"), JSON.stringify({ scene, box, viewport: [VW, VH], frames }, null, 1));
+console.log(scene, frames.length, "frames over", frames.at(-1)?.t.toFixed(1), "s, area", box.map(Math.round));
 ws.close();

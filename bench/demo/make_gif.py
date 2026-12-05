@@ -19,14 +19,19 @@ ap.add_argument("--speed", type=float, default=1.0)
 ap.add_argument("--max-colors", type=int, default=128)
 ap.add_argument("--dither", action="store_true", help="Floyd-Steinberg: smoother photos, larger file")
 ap.add_argument("--per-frame", action="store_true", help="a palette per frame: true photo colours, larger file")
+ap.add_argument("--sample", type=int, default=6, help="frames the shared palette is built from (more: truer photo colours)")
 ap.add_argument("--hold", type=float, default=1.2, help="seconds to hold the last frame before looping")
 a = ap.parse_args()
 
 meta = json.load(open(os.path.join(a.frames, "meta.json")))
-x, y, w, h = (round(v) for v in meta["box"])
 frames = meta["frames"]
 if not frames:
     raise SystemExit("no frames")
+# the box is in CSS pixels; with Windows display scaling the screencast frames are larger, so scale the box to match
+k = 1.0
+if "viewport" in meta:
+    k = Image.open(os.path.join(a.frames, frames[0]["file"])).width / meta["viewport"][0]
+x, y, w, h = (round(v * k) for v in meta["box"])
 duration = frames[-1]["t"]
 step = a.speed / a.fps                                 # seconds of recording per GIF frame
 times = [i * step for i in range(int(duration / step) + 1)]
@@ -44,8 +49,9 @@ dither = Image.Dither.FLOYDSTEINBERG if a.dither else Image.Dither.NONE
 if a.per_frame:
     q = [im.quantize(colors=a.max_colors, method=Image.Quantize.MEDIANCUT, dither=dither) for im in imgs]
 else:                                                  # one palette for all frames (from a sample): smaller files
-    sample = Image.new("RGB", (size[0], size[1] * min(6, len(imgs))))
-    for k, im in enumerate(imgs[:: max(1, len(imgs) // 6)][:6]):
+    n = min(a.sample, len(imgs))
+    sample = Image.new("RGB", (size[0], size[1] * n))
+    for k, im in enumerate(imgs[:: max(1, len(imgs) // n)][:n]):
         sample.paste(im, (0, size[1] * k))
     pal = sample.quantize(colors=a.max_colors, method=Image.Quantize.MEDIANCUT)
     q = [im.quantize(palette=pal, dither=dither) for im in imgs]
