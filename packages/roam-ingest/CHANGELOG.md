@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+- **The first index on a new computer no longer looks stuck.** Before any file can be embedded, the image model is
+  downloaded once (605 MB for the default). That download was silent: the app showed "0 of N files" and no photos
+  for its whole length, hours on a slow connection. RoamIngest now reports it: `model_loading` (with `download`),
+  `model_download` (bytes done, total, MB/s, about once a second) and `model_ready` (device, load time), all before
+  the first file. Library: `roamingest.model_fetch`.
+- **`heartbeat` event** every 10 s while files are processed: CPU, disk MB/s, GPU, queue depths, files saved
+  (aggregates only), so a slow run can be told apart from a stuck one.
+- **HEIC photos about 10% faster, with 12% less CPU** (`results/EXP_HEIC.md`). With `--photo-decode draft` (the
+  default), a HEIC is box-reduced by 2/4/8 after decoding, before the thumbnail and model-input resizes (the same
+  rule and source regions as the JPEG reduced decode; embedding cosine ≥ 0.9987 against the exact path). With 4 or
+  more photo workers, libheif decodes each image on one thread instead of four. `--photo-decode full` is unchanged.
+
 ## 0.1.1
 - **Duplicate skip, on by default (`--dedup skip`).** A file whose size and head/tail content ID match a committed asset is linked without a full read or decode. It is linked only when it is not the duplicate set's owner (the smallest path), so the manifest is identical to `--dedup off`.
 - **Disk-order reads (`--read-order auto|path|disk`).** `auto` uses physical on-disk order with `--storage hdd`, with owners first within same-size groups.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
-import { api, fmtDuration, fmtInt, getConfig, inTauri, setConfig, type AppConfig, type EngineInfo, type IngestStatus, type LibraryStats } from "../api";
+import { api, fmtBytes, fmtDuration, fmtInt, getConfig, inTauri, setConfig, type AppConfig, type EngineInfo, type IngestStatus, type LibraryStats } from "../api";
 import { Icon, Stat } from "../components";
 import { IngestShow } from "./IngestShow";
 
@@ -37,9 +37,13 @@ export function LibraryView({ stats, refresh, engine, onEngine }: {
     setErr(null);
     try { setIng(await api.ingestStart(roots, storage)); wasRunning.current = true; } catch (e) { setErr(String((e as Error).message || e)); }
   };
+  const chooseFolder = (p: string) => {
+    setFolder(p);
+    if (p.trim()) api.storageGuess(p.trim()).then((g) => setStorage(g.storage)).catch(() => {});
+  };
   const browse = async () => {
     const p = await pickFolder({ directory: true, multiple: false, title: "Choose a folder of photos and videos" });
-    if (typeof p === "string") setFolder(p);
+    if (typeof p === "string") chooseFolder(p);
   };
 
   const s = stats;
@@ -87,7 +91,7 @@ export function LibraryView({ stats, refresh, engine, onEngine }: {
           folder below. You can stop at any time — the next run continues where it left off.
         </div>
         <div className="row">
-          <input className="input" style={{ flex: 1, minWidth: 260 }} placeholder="Folder with photos and videos" value={folder} onChange={(e) => setFolder(e.target.value)} />
+          <input className="input" style={{ flex: 1, minWidth: 260 }} placeholder="Folder with photos and videos" value={folder} onChange={(e) => setFolder(e.target.value)} onBlur={(e) => chooseFolder(e.target.value)} />
           {inTauri() && <button className="btn" onClick={browse}><Icon.folder />Browse…</button>}
           <label className="field">Drive
             <select value={storage} onChange={(e) => setStorage(e.target.value as "hdd" | "ssd")}>
@@ -119,11 +123,23 @@ export function LibraryView({ stats, refresh, engine, onEngine }: {
         {ing && ing.phase && (
           <div>
             <div className="row" style={{ justifyContent: "space-between" }}>
-              <b>{running ? (ing.phase === "starting" ? "Starting… (scanning folders, loading the model)" : "Indexing") :
+              <b>{running ? (ing.phase === "starting" ? "Starting… (scanning folders)"
+                : ing.model?.state === "downloading" ? "Downloading the search model (one time only)"
+                : ing.model?.state === "loading" ? "Loading the search model" : "Indexing") :
                 ing.phase === "done" ? "Last indexing run finished" : ing.phase === "stopped" ? "Stopped — run again to continue" : "Indexing failed"}</b>
               {running && <button className="btn danger" onClick={() => api.ingestCancel().then(setIng)}>Stop</button>}
             </div>
-            {running && ing.total != null && (
+            {running && ing.model?.state === "downloading" && (
+              <>
+                <div className="progress"><div style={{ width: `${ing.model.total ? (100 * Math.min(1, (ing.model.done || 0) / ing.model.total)).toFixed(1) : 0}%` }} /></div>
+                <div className="hint">
+                  {fmtBytes(ing.model.done || 0)}{ing.model.total ? ` of ${fmtBytes(ing.model.total)}` : ""}
+                  {ing.model.mb_s ? ` · ${ing.model.mb_s.toFixed(1)} MB/s` : ""}{ing.model.eta_s != null && ` · about ${fmtDuration(ing.model.eta_s)} left`}
+                  {" · indexing starts right after"}
+                </div>
+              </>
+            )}
+            {running && ing.total != null && ing.model?.state !== "downloading" && (
               <>
                 <div className="progress"><div style={{ width: `${(100 * frac).toFixed(1)}%` }} /></div>
                 <div className="hint">

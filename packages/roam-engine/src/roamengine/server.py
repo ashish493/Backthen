@@ -24,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 
 from . import __version__, journeys, memories, nostalgia
+from .activity_log import ActivityLog, LogHandler
 from .engine import Engine, SearchFilters
 from .evaluation import Labels, evaluate
 from .ingest_manager import IngestManager
@@ -59,6 +60,26 @@ def guess_storage(path):
     return dict(storage="hdd", reason="unknown drive type")
 
 
+def _downloads_folder():
+    """The user's Downloads folder (Windows: the known-folder location, which may have been moved), else ~/Downloads."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            import uuid
+            guid = uuid.UUID("{374DE290-123F-4565-9164-39C4925E467B}")       # FOLDERID_Downloads
+            buf = (ctypes.c_byte * 16).from_buffer_copy(guid.bytes_le)
+            out = ctypes.c_wchar_p()
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(buf), 0, None, ctypes.byref(out)) == 0:
+                path = out.value
+                ctypes.windll.ole32.CoTaskMemFree(out)
+                if path:
+                    return path
+        except Exception:  # noqa: BLE001
+            pass
+    return os.path.join(os.path.expanduser("~"), "Downloads")
+
+
 class Api:
     """Routing table and handlers; independent of the HTTP plumbing so tests can call it directly."""
 
@@ -71,7 +92,9 @@ class Api:
         self._home_lock = threading.Lock()
         self._disk = None                                # the last home screen from disk, until home() is ready
         self.memories_solo_ok = False                    # True: keep memories without 2+ people (demo screenshots)
-        self.ingest = IngestManager(self.library, python=python)
+        self.log = ActivityLog()
+        self.log.load_previous(os.path.join(self.library, "logs"))
+        self.ingest = IngestManager(self.library, python=python, log=self.log)
         self.routes = [
             ("GET", r"/api/health$", self.health),
             ("GET", r"/api/library$", self.library_info),
@@ -86,6 +109,9 @@ class Api:
             ("GET", r"/api/ingest$", lambda p, b: self.ingest.status()),
             ("POST", r"/api/ingest$", self.ingest_start),
             ("POST", r"/api/ingest/cancel$", lambda p, b: self.ingest.cancel()),
+            ("GET", r"/api/logs$", self.logs),
+            ("GET", r"/api/logs/text$", lambda p, b: dict(text=self.log_text(), name=self.log_name())),
+            ("POST", r"/api/logs/export$", self.logs_export),
             ("GET", r"/api/journeys$", lambda p, b: self.journeys()),
             ("GET", r"/api/memories$", lambda p, b: self.memories()),
             ("GET", r"/api/onthisday$", lambda p, b: self.on_this_day()),
@@ -134,6 +160,39 @@ class Api:
 
     def asset(self, p, b, aid):
         return self.engine.asset(aid)
+
+    def logs(self, p, b):
+        lines, last = self.log.since(_int(p, "since", 0, 10**12), limit=_int(p, "limit", 2000, 5000))
+        return dict(lines=lines, last=last, file=self.log.file_path, folder=os.path.join(self.library, "logs"))
+
+    def log_name(self):
+        return dt.datetime.now().strftime("backthen-log-%Y%m%d-%H%M%S.txt")
+
+    def log_text(self):
+        """The whole activity log with a short header (versions and the machine; no folder or file names)."""
+        import platform
+        try:
+            from roamingest import __version__ as ingest_version
+        except Exception:  # noqa: BLE001
+            ingest_version = "?"
+        st = self.ingest.status()
+        head = [f"Backthen activity log, saved {dt.datetime.now():%Y-%m-%d %H:%M:%S}",
+                f"RoamEngine {__version__} · RoamIngest {ingest_version} · Python {platform.python_version()} · "
+                f"{platform.system()} {platform.release()} ({platform.machine()}) · {os.cpu_count()} logical CPUs",
+                f"Indexing now: {'running' if st.get('running') else 'not running'}, phase {st.get('phase', '-')}, "
+                f"{st.get('committed') or 0} of {st.get('total') if st.get('total') is not None else '?'} files",
+                "-" * 100]
+        return "\n".join(head) + "\n" + self.log.text()
+
+    def logs_export(self, p, b):
+        """Save the activity log as a text file in the user's Downloads folder (the app then shows it in Explorer)."""
+        folder = _downloads_folder()
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, self.log_name())
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(self.log_text())
+        self.log.add(f"Log saved to {path}")
+        return dict(path=path)
 
     def reload(self, p, b):
         self.engine.maybe_reload(force=True)
@@ -522,6 +581,7 @@ class Handler(BaseHTTPRequestHandler):
             return None
         except Exception as e:  # noqa: BLE001
             traceback.print_exc(file=sys.stderr)
+            self.api.log.add(f"{method} {u.path} failed: {type(e).__name__}: {e}", level="error")
             return self._json(500, dict(error=type(e).__name__))
 
     def _binary(self, kind, aid, p):
@@ -594,6 +654,11 @@ def serve(library, port=0, token=None, text_device="cpu", python=None, ready=pri
           memories_solo_ok=False, infer_places=True):
     api = Api(library, text_device=text_device, python=python, infer_places=infer_places)
     api.memories_solo_ok = memories_solo_ok
+    import logging
+    logging.getLogger().addHandler(LogHandler(api.log))
+    if logging.getLogger().level > logging.INFO or logging.getLogger().level == logging.NOTSET:
+        logging.getLogger("roamengine").setLevel(logging.INFO)
+    api.log.add(f"Search engine started (RoamEngine {__version__}, library {api.library})")
     if faces:                                            # background face pass for people-aware covers
         from .faces import FaceWorker
         api.engine.faces = FaceWorker(api.engine, api.library).start()

@@ -82,7 +82,13 @@ export type IngestStatus = {
   eta_s?: number | null;
   error?: string;
   report?: Record<string, unknown>;
+  /** The image model: downloaded once per computer (about 600 MB), then loaded at the start of every run. */
+  model?: { state: "downloading" | "loading" | "ready"; name?: string; done?: number | null; total?: number | null;
+    mb_s?: number | null; eta_s?: number | null; device?: string; load_s?: number };
+  load?: { cpu?: number; disk_mb_s?: number; gpu?: number };
 };
+
+export type LogLine = { seq: number; t: number; level: "debug" | "info" | "warn" | "error"; src: string; text: string };
 
 export type Filters = {
   type?: "photo" | "video" | "";
@@ -174,6 +180,9 @@ export const api = {
   storageGuess: (path: string) => call<{ storage: "ssd" | "hdd"; reason: string }>("GET", "/api/storage-guess", { path }),
   glimpses: (n = 24) => call<{ items: { asset_id: string; media_type: string; capture_time: string | null; capture_time_is_utc: boolean }[] }>("GET", "/api/ingest/glimpses", { n }),
   ingestCancel: () => call<IngestStatus>("POST", "/api/ingest/cancel", {}, {}),
+  logs: (since = 0) => call<{ lines: LogLine[]; last: number; file: string | null; folder: string }>("GET", "/api/logs", { since }),
+  logText: () => call<{ text: string; name: string }>("GET", "/api/logs/text"),
+  logExport: () => call<{ path: string }>("POST", "/api/logs/export", {}, {}),
   queries: () => call<{ queries: { query_id: number; text: string; judged: number; relevant: number }[] }>("GET", "/api/labels/queries"),
   addQuery: (text: string) => call<{ query_id: number }>("POST", "/api/labels/queries", {}, { text }),
   deleteQuery: (id: number) => call<{ ok: boolean }>("DELETE", `/api/labels/queries/${id}`),

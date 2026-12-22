@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, engineInfo, fmtInt, inTauri, restartEngine, type Asset, type EngineInfo, type Filters, type LibraryStats } from "./api";
 import { Icon } from "./components";
+import { LogPanel } from "./LogPanel";
 import { useRotating } from "./nostalgia";
 import icon from "./icon.png";
 import { EvaluateView } from "./views/Evaluate";
@@ -130,9 +131,14 @@ export function App() {
   }
 
   if (onboard) {
-    return <Onboarding library={stats?.library || engine.library}
-      onDone={() => { refresh(); setOnboard(false); setView("search"); }}
-      onSkip={() => { setOnboard(false); setView("library"); }} />;
+    return (
+      <>
+        <Onboarding library={stats?.library || engine.library}
+          onDone={() => { refresh(); setOnboard(false); setView("search"); }}
+          onSkip={() => { setOnboard(false); setView("library"); }} />
+        <LogPanel />
+      </>
+    );
   }
 
   return (
@@ -169,6 +175,7 @@ export function App() {
         {view === "library" && <LibraryView stats={stats} refresh={refresh} engine={engine} onEngine={setEngine} />}
         {view === "evaluate" && <EvaluateView />}
       </main>
+      <LogPanel />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 """Photo decoding from in-memory bytes.
 
-JPEG: reduced-size draft decode (results/EXP_IMAGES.md). HEIC/PNG/WebP/GIF: full decode (GIF: first frame).
+JPEG: reduced-size draft decode (results/EXP_IMAGES.md). HEIC: full decode, then a box reduction before the resizes
+(results/EXP_HEIC.md). PNG/WebP/GIF: full decode (GIF: first frame).
 NEF RAW: LibRaw half-size demosaic by default. Opt-in: the camera's embedded JPEG preview, decoded with the same
 draft path (43x faster; fails the ADR-002 search gate against a full demosaic, results/raw_preview.json).
 """
@@ -17,6 +18,16 @@ except Exception:  # noqa: BLE001
     pass
 
 JPEG_EXT = (".jpg", ".jpeg")
+HEIF_EXT = (".heic", ".heif")
+
+
+def set_heif_threads(n):
+    """libheif's own decode threads per image (pillow_heif default 4). With many photo workers already decoding in
+    parallel, 1 is faster: 6.2 vs 5.5 photos/s with 12 workers, identical pixels (results/EXP_HEIC.md)."""
+    try:
+        pillow_heif.options.DECODE_THREADS = max(1, int(n))
+    except Exception:  # noqa: BLE001
+        pass
 RAW_EXT = (".nef",)
 # LibRaw flip -> PIL transpose (0 = none)
 _FLIP = {3: Image.Transpose.ROTATE_180, 5: Image.Transpose.ROTATE_90, 6: Image.Transpose.ROTATE_270}
@@ -25,7 +36,9 @@ _FLIP = {3: Image.Transpose.ROTATE_180, 5: Image.Transpose.ROTATE_90, 6: Image.T
 def photo_strategy(ext, mode="draft", raw_decode="demosaic"):
     if ext in RAW_EXT:
         return "raw_preview" if raw_decode == "preview" else "raw_demosaic_half"
-    return "draft" if (mode == "draft" and ext in JPEG_EXT) else "full"
+    if mode == "draft" and ext in JPEG_EXT:
+        return "draft"
+    return "reduce" if (mode == "draft" and ext in HEIF_EXT) else "full"
 
 
 def decode_photo(data, ext, mode="draft", raw_decode="demosaic"):
@@ -41,6 +54,9 @@ def decode_photo(data, ext, mode="draft", raw_decode="demosaic"):
     if mode == "draft" and ext in JPEG_EXT:
         im, orig, s = T.decode_image_draft(bio, margin=2)
         return im, orig, s, "draft"
+    if mode == "draft" and ext in HEIF_EXT:
+        im, orig, s = T.decode_image_reduced(bio, margin=2)
+        return im, orig, s, "reduce"
     return T.decode_image(bio), None, 1, "full"
 
 

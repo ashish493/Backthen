@@ -1,0 +1,182 @@
+{
+ "tag": "run",
+ "roamingest_version": "0.1.1",
+ "run_id": 1,
+ "wall_s": 492.46,
+ "files_processed": 7320,
+ "files_resumed_skipped": 0,
+ "files_moved": 0,
+ "files_missing": 0,
+ "unaccounted_files": 0,
+ "files_dedup_linked": 0,
+ "bytes_dedup_skipped": 0,
+ "read_order": "path",
+ "read_order_s": 0.0,
+ "files_per_s": 14.86,
+ "mb_per_s": 3.2,
+ "photos_per_s": 12.83,
+ "videos_per_s": 2.037,
+ "sidecar_files": 0,
+ "other_files_skipped": {},
+ "unreadable": 0,
+ "kinds": {
+  "photo": {
+   "files": 6317,
+   "bytes": 1334135835,
+   "ok": 6317,
+   "errors": 0,
+   "truncated": 0,
+   "timeouts": 0,
+   "embeddings": 6317,
+   "by_ext": {
+    ".jpg": 6197,
+    ".heic": 120
+   },
+   "by_decoder": {
+    "cpu": 6317
+   },
+   "by_strategy": {
+    "draft": 6197,
+    "reduce": 120
+   },
+   "by_codec": {},
+   "capture_time_source": {
+    "exif": 77,
+    "none": 6240
+   },
+   "gps_source": {
+    "exif": 65,
+    "none": 6252
+   },
+   "stage_s": {
+    "t_read_ms": 50.3,
+    "t_decode_ms": 256.1,
+    "t_xform_ms": 181.3,
+    "t_write_ms": 142.6
+   },
+   "latency_ms": {
+    "p50": 40.8,
+    "p95": 221.7,
+    "p99": 1489.5
+   }
+  },
+  "video": {
+   "files": 1003,
+   "bytes": 233276398,
+   "ok": 1003,
+   "errors": 0,
+   "truncated": 0,
+   "timeouts": 0,
+   "embeddings": 8316,
+   "by_ext": {
+    ".mp4": 1003
+   },
+   "by_decoder": {
+    "nvdec": 396,
+    "cpu": 607
+   },
+   "by_strategy": {
+    "smart": 1003
+   },
+   "by_codec": {
+    "h264": 1003
+   },
+   "capture_time_source": {
+    "none": 1000,
+    "container": 3
+   },
+   "gps_source": {
+    "none": 1000,
+    "container": 3
+   },
+   "stage_s": {
+    "t_read_ms": 6.1,
+    "t_decode_ms": 208.4,
+    "t_xform_ms": 44.3,
+    "t_write_ms": 5.0
+   },
+   "latency_ms": {
+    "p50": 256.4,
+    "p95": 455.1,
+    "p99": 547.4
+   },
+   "seeks_total": 2763,
+   "probes_total": 8316,
+   "frames_decoded_total": 40776,
+   "rotated": 0
+  }
+ },
+ "errors": {},
+ "config": {
+  "tag": "run",
+  "storage": "ssd",
+  "readers": 4,
+  "read_budget_mb": 384,
+  "video_prefetch_mb": 0,
+  "cold": true,
+  "photo_decode": "draft",
+  "photo_workers": 12,
+  "raw_decode": "demosaic",
+  "video_cpu": 2,
+  "video_nvdec": 2,
+  "nvdec_pct": 40,
+  "route": "codec",
+  "route_key": "path",
+  "dedup": "skip",
+  "read_order": "path",
+  "nvdec_seek": true,
+  "video_strategy": "smart",
+  "video_sampling": "exact",
+  "adaptive_tau": 1.0,
+  "video_threads": 0,
+  "video_rotate": true,
+  "video_thumbs": true,
+  "max_frames": 32,
+  "max_decode_frames": 20000,
+  "video_timeout": 300.0,
+  "schedule": "mixed",
+  "batch": 64,
+  "model": "ViT-B-32/laion2b_s34b_b79k",
+  "device": "cpu",
+  "probe": true,
+  "sidecars": true,
+  "throttle": "off",
+  "priority": "normal",
+  "no_throttle": false,
+  "max_out_gb": 8.0,
+  "min_free_gb": 5.0,
+  "limit": null,
+  "stride": 1,
+  "kill_after_files": 0,
+  "commit_every": 50,
+  "quiet": true,
+  "timeline": false,
+  "power_plan": "High performance",
+  "model_id": "open_clip/ViT-B-32/laion2b_s34b_b79k/fp32"
+ },
+ "gpu": {
+  "busy_s": 491.79,
+  "wait_s": 0.59,
+  "batches": 229,
+  "rows": 14633,
+  "pad_waste_pct": 0.2
+ },
+ "reader_blocked_on_byte_budget_s": 1159.91,
+ "thumbnails_bytes": 300021356,
+ "cancelled": false,
+ "cpu_mean": 72.7,
+ "gpu_util_mean": 0.9,
+ "nvdec_util_mean": 1.2,
+ "peak_rss_mib": 2551,
+ "peak_vram_mib": 287,
+ "gpu_max_temp_c": 71,
+ "gpu_sm_clock_mhz_min": 210,
+ "gpu_sm_clock_mhz_max": 1500,
+ "disk_read_bytes": 2535059456,
+ "disk_mb_s": 5.1,
+ "throttle_off_ok": true,
+ "priority_set": null,
+ "process_read_bytes": 2324248992,
+ "process_read_ops": 62513,
+ "failed": false
+}

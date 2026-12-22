@@ -19,6 +19,7 @@ export function Onboarding({ library, onDone, onSkip }: { library: string; onDon
   const [folder, setFolder] = useState("");
   const [storage, setStorage] = useState<Storage>("hdd");
   const [reason, setReason] = useState<string | null>(null);
+  const [guessing, setGuessing] = useState(false);        // the drive check takes a few seconds (PowerShell)
   const [drag, setDrag] = useState(false);
   const [typing, setTyping] = useState(false);                 // plain browser (development): type the path
   const [ing, setIng] = useState<IngestStatus | null>(demo ? { running: true, phase: "ingesting", total: 12480, committed: 3150, eta_s: 2600 } as IngestStatus : null);
@@ -27,8 +28,9 @@ export function Onboarding({ library, onDone, onSkip }: { library: string; onDon
   const started = useRef(demo);
 
   const choose = async (p: string) => {
-    setFolder(p); setErr(null); setReason(null);
-    api.storageGuess(p).then((g) => { setStorage(g.storage); setReason(g.reason); }).catch(() => {});
+    setFolder(p); setErr(null); setReason(null); setGuessing(true);
+    // until the check answers, Start waits: starting early indexed internal SSDs with the slower hard-drive settings
+    api.storageGuess(p).then((g) => { setStorage(g.storage); setReason(g.reason); }).catch(() => {}).finally(() => setGuessing(false));
   };
 
   // drop a folder anywhere on the window (Tauri gives real paths; a browser cannot)
@@ -128,8 +130,8 @@ export function Onboarding({ library, onDone, onSkip }: { library: string; onDon
                   <button className={storage === "hdd" ? "on" : ""} onClick={() => setStorage("hdd")}>External / hard drive</button>
                   <button className={storage === "ssd" ? "on" : ""} onClick={() => setStorage("ssd")}>Internal SSD</button>
                 </div>
-                <span className="hint">{reason ? `Detected: ${reason}. ` : ""}{storage === "hdd" ? "Reads one file at a time, in disk order: fastest for hard drives." : "Reads many files at once: fastest for SSDs."}</span>
-                <button className="btn primary big" onClick={start}>Start indexing<span aria-hidden> →</span></button>
+                <span className="hint">{guessing ? "Checking what kind of drive this is… " : reason ? `Detected: ${reason}. ` : ""}{storage === "hdd" ? "Reads one file at a time, in disk order: fastest for hard drives." : "Reads many files at once: fastest for SSDs."}</span>
+                <button className="btn primary big" disabled={guessing} onClick={start}>Start indexing<span aria-hidden> →</span></button>
               </div>
             )}
             {err && <p className="error">{err}</p>}

@@ -167,6 +167,28 @@ def test_draft_decode_matches_reference(tmp_path):
     assert psnr >= 40
 
 
+def test_heic_reduced_matches_full(tmp_path):
+    """HEIC 'reduce': full decode, then a box reduction; same contract as the JPEG draft decode (size, region)."""
+    pytest.importorskip("pillow_heif")
+    rng = np.random.default_rng(3)
+    base = rng.integers(0, 255, (60, 80, 3), dtype=np.uint8)
+    img = Image.fromarray(base).resize((2400, 1800), Image.BICUBIC)            # smooth, photo-like
+    p = tmp_path / "x.heic"
+    exif = Image.Exif()
+    exif[274] = 6                                                                # rotated 90: portrait once oriented
+    img.save(p, quality=90, exif=exif.tobytes())
+    data = p.read_bytes()
+    im, orig, s, strat = decode_photo(data, ".heic", "draft")
+    ref = T.decode_image(io.BytesIO(data))
+    assert strat == "reduce" and s == 2 and orig == ref.size and im.size == (ref.size[0] // 2, ref.size[1] // 2)
+    assert decode_photo(data, ".heic", "full")[3] == "full"
+    th_a, th_b = T.make_thumbnail(im, orig, s), T.make_thumbnail(ref)
+    assert th_a.size == th_b.size
+    a, b = T.to_model_input(im, orig, s), T.to_model_input(ref)
+    psnr = 10 * np.log10((b.max() - b.min()) ** 2 / np.mean((a - b) ** 2))
+    assert psnr >= 40
+
+
 def test_gif_first_frame(dataset):
     root, _ = dataset
     data = open(os.path.join(root, "trip", "day2", "g_anim.gif"), "rb").read()

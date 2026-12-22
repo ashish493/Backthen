@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, fmtDuration, fmtInt, mediaUrl, type IngestStatus } from "../api";
+import { api, fmtBytes, fmtDuration, fmtInt, mediaUrl, type IngestStatus } from "../api";
 import { Icon } from "../components";
 import { useRotating } from "../nostalgia";
 
@@ -7,6 +7,7 @@ type Glimpse = { asset_id: string; media_type: string; capture_time: string | nu
 
 const SLIDE_MS = 4500;          // each photo stays this long; the crossfade takes 1.2 s of it
 const REFILL_MS = 20000;        // fetch a fresh random batch (includes what was indexed since)
+const FIRST_MS = 3000;          // until the first photo exists, look this often (a new library starts empty)
 
 /** 0.4% → "0.4%", 42.7% → "42%": a decimal only while the number would otherwise sit at 0. */
 const pct = (f: number) => (f > 0 && f < 0.01 ? `${(100 * f).toFixed(1)}%` : `${Math.floor(100 * f)}%`);
@@ -32,10 +33,13 @@ export function IngestShow({ ing }: { ing: IngestStatus }) {
 
   useEffect(() => {
     let alive = true;
-    const load = () => api.glimpses(24).then((r) => alive && r.items.length && setPool(r.items)).catch(() => {});
+    let timer: number | undefined;
+    const load = () => api.glimpses(24)
+      .then((r) => { if (alive && r.items.length) setPool(r.items); return r.items.length; })
+      .catch(() => 0)
+      .then((n) => { if (alive) timer = window.setTimeout(load, n ? REFILL_MS : FIRST_MS); });
     load();
-    const id = setInterval(load, REFILL_MS);
-    return () => { alive = false; clearInterval(id); };
+    return () => { alive = false; window.clearTimeout(timer); };
   }, []);
 
   useEffect(() => {
@@ -51,7 +55,12 @@ export function IngestShow({ ing }: { ing: IngestStatus }) {
     return () => clearInterval(id);
   }, [pool]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const frac = ing.total ? Math.min(1, (ing.committed || 0) / ing.total) : 0;
+  // before any file can be indexed the image model is loaded, and on a new computer downloaded first (~600 MB):
+  // show that instead of a bar stuck at 0%
+  const m = ing.model && ing.model.state !== "ready" ? ing.model : null;
+  const dl = m?.state === "downloading" && m.total ? Math.min(1, (m.done || 0) / m.total) : null;
+  const frac = m ? (dl ?? 0) : ing.total ? Math.min(1, (ing.committed || 0) / ing.total) : 0;
+  const known = m ? dl != null : ing.total != null;
   const cur = slides[slides.length - 1]?.g;
   return (
     <div className="ingestshow" aria-live="polite">
@@ -70,17 +79,22 @@ export function IngestShow({ ing }: { ing: IngestStatus }) {
       <div className="showinfo">
         <div className="showtop">
           <div key={step} className="nostalgia">{word}…</div>
-          {ing.total != null && <div className="showpct">{pct(frac)}</div>}
+          {known && <div className="showpct">{pct(frac)}</div>}
         </div>
-        <div className={`showbar ${ing.total == null ? "scanning" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={100}
-          aria-valuenow={ing.total != null ? Math.floor(100 * frac) : undefined}>
-          <div style={ing.total != null ? { width: `${(100 * frac).toFixed(1)}%` } : undefined} />
+        <div className={`showbar ${known ? "" : "scanning"}`} role="progressbar" aria-valuemin={0} aria-valuemax={100}
+          aria-valuenow={known ? Math.floor(100 * frac) : undefined}>
+          <div style={known ? { width: `${(100 * frac).toFixed(1)}%` } : undefined} />
         </div>
         <div className="showstats">
-          {ing.total != null
+          {m?.state === "downloading"
+            ? <>Downloading the search model, one time only{m.total ? `: ${fmtBytes(m.done || 0)} of ${fmtBytes(m.total)}` : m.done ? `: ${fmtBytes(m.done)}` : ""}
+                {m.mb_s ? ` · ${m.mb_s.toFixed(1)} MB/s` : ""}{m.eta_s != null && ` · about ${fmtDuration(m.eta_s)} left`}
+                {ing.total != null && ` · then ${fmtInt(ing.total)} files to index`}</>
+            : m ? <>Loading the search model{ing.total != null && ` · ${fmtInt(ing.total)} files to index`}</>
+            : ing.total != null
             ? <>{fmtInt(ing.committed || 0)} of {fmtInt(ing.total)} files{ing.eta_s != null && ` · about ${fmtDuration(ing.eta_s)} left`}</>
             : "Looking through your folders"}
-          {!pool.length && <span> · your photos will appear here as they are indexed</span>}
+          {!pool.length && !m && <span> · your photos will appear here as they are indexed</span>}
         </div>
       </div>
     </div>

@@ -25,7 +25,8 @@ from . import probing as P
 from .config import IngestConfig
 from .discovery import discover
 from .identity import HEADTAIL, cid_from, cid_from_bytes, cid_from_file, full_hash_bytes
-from .images import decode_photo, model_input_and_thumb, photo_strategy
+from .images import decode_photo, model_input_and_thumb, photo_strategy, set_heif_threads
+from .model_fetch import DownloadWatch, weights_cached
 from .persistence import Manifest
 from .system import Monitor, evict, first_lcn, power_plan_name, set_power
 from .videos import probe_codec, video_emits
@@ -33,6 +34,7 @@ from .videos import probe_codec, video_emits
 MANIFEST_NAME = "manifest.sqlite"
 THUMB_DIR = "thumbnails"
 POLL_S = 0.2                                              # how often a blocked stage checks for an abort
+HEARTBEAT_S = 10.0                                        # how often a running ingest reports machine load
 
 
 class IngestError(RuntimeError):
@@ -206,7 +208,10 @@ class Ingestor:
         if todo:
             from .embedder import ClipEmbedder
             reuse = self._embedder and self._embedder.batch == a.batch and (self._embedder.info["name"], self._embedder.info["pretrained"]) == (arch, pre)
-            self.emb = self._embedder if reuse else ClipEmbedder(a.batch, a.device, arch, pre)
+            if reuse:
+                self.emb = self._embedder
+            else:
+                self.emb = self._load_embedder(ClipEmbedder, arch, pre)
             self.m.ensure_model(self.emb.info)
             self.model_id = self.emb.info["model_id"]
         else:                                             # nothing to embed: skip torch, CUDA and the model (~4 s)
@@ -247,6 +252,33 @@ class Ingestor:
             raise IngestError(failure["message"], rep)
         self._event("finished", wall_s=rep["wall_s"], files=rep["files_processed"], errors=sum(rep["errors"].values()))
         return rep
+
+    def _load_embedder(self, cls, arch, pre):
+        """Load the image model, telling the app what is happening: the first run on a computer downloads the weights
+        (about 600 MB for the default model) before any file can be embedded, which used to look like a stall at 0%."""
+        cached = weights_cached(arch, pre)
+        self._event("model_loading", model=f"{arch}/{pre}", download=cached is False)
+        self._log(f"loading the image model {arch}/{pre}" + (" (downloading it first: one time only)" if cached is False else ""))
+        watch = DownloadWatch(arch, pre, lambda **kw: self._event("model_download", **kw)).start() if cached is False else None
+        t = time.perf_counter()
+        try:
+            emb = cls(self.a.batch, self.a.device, arch, pre)
+        finally:
+            if watch:
+                watch.stop()
+        load_s = round(time.perf_counter() - t, 1)
+        self._event("model_ready", model=f"{arch}/{pre}", device=emb.device, load_s=load_s)
+        self._log(f"image model ready on {emb.device} in {load_s} s")
+        return emb
+
+    def _heartbeat(self, row):
+        """Every HEARTBEAT_S: what the machine is doing, so a slow or stuck run can be told apart (aggregates only)."""
+        now = time.monotonic()
+        if now - self._last_beat < HEARTBEAT_S:
+            return
+        self._last_beat = now
+        keep = ("cpu", "disk_mb_s", "gpu", "nvdec", "committed", "q_read", "q_photo", "q_gpu", "q_vcpu", "q_vnv", "budget_mb")
+        self._event("heartbeat", **{k: row[k] for k in keep if k in row})
 
     def _failure(self, rep):
         """None if the run completed (or was cancelled); otherwise what went wrong. A non-zero unaccounted_files
@@ -301,6 +333,7 @@ class Ingestor:
         if a.video_nvdec == 0:
             a.nvdec_pct = 0
 
+        set_heif_threads(1 if a.photo_workers >= 4 else 4)     # the workers already decode in parallel
         S = self._stage
         threads = {
             "readers": [S("reader", self._reader) for _ in range(self.readers_n)],
@@ -317,7 +350,8 @@ class Ingestor:
                         q_vcpu=self.vq_cpu.qsize(), q_vnv=self.vq_nv.qsize(),
                         budget_mb=round(self.budget.used / 2**20), committed=self.committed["files"])
 
-        with Monitor(probe=probe, keep_timeline=a.timeline) as mon:
+        self._last_beat = time.monotonic()
+        with Monitor(probe=probe, keep_timeline=a.timeline, on_row=self._heartbeat if self.on_progress else None) as mon:
             t0 = time.perf_counter()
             for grp in threads.values():
                 for t in grp:

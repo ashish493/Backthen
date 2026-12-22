@@ -1,0 +1,12 @@
+{"test": "single_thread", "fmt": "heic", "n": 40, "heif_threads": 4, "decode_ms_p50": 220.0, "rest_ms_p50": 178.7, "total_ms_mean": 424.0}
+{"test": "single_thread", "fmt": "jpeg_full", "n": 40, "heif_threads": 4, "decode_ms_p50": 126.2, "rest_ms_p50": 178.8, "total_ms_mean": 325.8}
+{"test": "single_thread", "fmt": "jpeg_draft", "n": 40, "heif_threads": 4, "decode_ms_p50": 38.9, "rest_ms_p50": 35.2, "total_ms_mean": 91.3}
+{"test": "pool", "fmt": "heic", "workers": 12, "heif_threads": 1, "n": 120, "identical": true, "files_s": 6.2, "wall_s": 19.44}
+{"test": "pool", "fmt": "heic", "workers": 12, "heif_threads": 2, "n": 120, "identical": true, "files_s": 5.8, "wall_s": 20.52}
+{"test": "pool", "fmt": "heic", "workers": 12, "heif_threads": 4, "n": 120, "identical": true, "files_s": 5.5, "wall_s": 21.75}
+{"test": "pool", "fmt": "heic", "workers": 12, "heif_threads": 8, "n": 120, "identical": true, "files_s": 5.7, "wall_s": 21.13}
+{"test": "pool", "fmt": "jpeg_full", "workers": 12, "n": 120, "files_s": 15.6, "wall_s": 7.68}
+{"test": "pool", "fmt": "jpeg_draft", "workers": 12, "n": 120, "files_s": 52.3, "wall_s": 2.3}
+{"test": "single_thread", "fmt": "heic_reduce", "n": 40, "heif_threads": 4, "decode_ms_p50": 236.0, "rest_ms_p50": 30.8, "total_ms_mean": 270.9}
+{"test": "pool", "fmt": "heic_reduce", "workers": 12, "n": 120, "heif_threads": 4, "files_s": 6.3, "wall_s": 18.98}
+{"test": "quality", "fmt": "heic_reduce_vs_full", "n": 120, "thumb_psnr_min": 54.1, "thumb_psnr_mean": 55.4, "input_psnr_min": 55.3, "input_psnr_mean": 56.0, "cos_min": 0.9987, "cos_mean": 0.9998, "top10_overlap": 0.981}

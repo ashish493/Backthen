@@ -857,3 +857,38 @@ h2.display { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 /* first-launch setup (managed runtime) */
 .setupbar { width: min(420px, 100%); height: 8px; border-radius: 999px; background: var(--panel-2); overflow: hidden; margin: 10px auto 14px; }
 .setupbar div { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.6s ease; }
+
+/* ---------------------------------------------------------------- activity log (bottom right, every screen) */
+.logpill {
+  position: fixed; right: 16px; bottom: 16px; z-index: 900; display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow);
+}
+.logpill:hover { color: var(--text); border-color: var(--faint); }
+.logpill svg { width: 14px; height: 14px; }
+.logpill .dot, .logpanel .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
+.logpill.live .dot, .logpanel .dot.live { background: var(--good); animation: pulse 1.6s ease-in-out infinite; }
+.logpill.err { color: var(--bad); border-color: var(--bad); }
+.logpill.err .dot { background: var(--bad); }
+@keyframes pulse { 50% { opacity: 0.35; } }
+.logpanel {
+  position: fixed; right: 16px; bottom: 16px; z-index: 900; width: min(620px, calc(100vw - 32px)); height: min(380px, 60vh);
+  display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); overflow: hidden; animation: rise 0.18s ease both;
+}
+.logpanel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); }
+.logpanel .logtitle { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 13px; }
+.logpanel .logactions { display: flex; gap: 6px; }
+.logpanel .btn { padding: 4px 10px; font-size: 12px; }
+.logpanel .btn.icon { padding: 4px 6px; }
+.logbody { flex: 1; overflow: auto; padding: 6px 0; font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; line-height: 1.5; background: var(--panel-2); }
+.logline { display: flex; gap: 10px; padding: 0 14px; white-space: pre-wrap; word-break: break-word; color: var(--text); }
+.logline .logtime { color: var(--faint); flex: none; font-variant-numeric: tabular-nums; }
+.logline.debug { color: var(--faint); }
+.logline.warn { color: var(--warn); }
+.logline.error { color: var(--bad); font-weight: 600; }
+.logline.src-earlier { opacity: 0.7; }
+.logempty { padding: 12px 14px; color: var(--faint); font-family: inherit; }
+.logpanel footer { padding: 6px 14px 8px; border-top: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* keep bottom-right controls clear of the log button */
+.onboardhint { padding-right: 96px; }

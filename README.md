@@ -223,7 +223,7 @@ No Python, no command line.
    - the other Python libraries from PyPI (OpenCLIP, NumPy, Pillow, OpenCV, PyAV and others).
 
    You need a working internet connection and about 5 GB of free disk with a GPU (about 1.5 GB without). Most of the time goes on the PyTorch download, so on a slow connection it takes longer. A progress bar shows each step. If the connection drops, click **Try again** and it carries on. Only these libraries are downloaded. Nothing of yours is uploaded.
-4. **Add a folder** of photos and videos. Backthen indexes it (the first run takes a while for a big archive; you can stop and resume). Then search, browse your trips and memories.
+4. **Add a folder** of photos and videos. Backthen indexes it (the first run takes a while for a big archive; you can stop and resume). Then search, browse your trips and memories. The very first index also downloads the search model (605 MB, once); the indexing screen shows its progress, and photos start appearing as soon as it is done.
 
 | | |
 |---|---|
@@ -232,6 +232,7 @@ No Python, no command line.
 | **Where things live** | The app: `%LOCALAPPDATA%\Backthen`. Its runtime: `%LOCALAPPDATA%\app.roamindex.desktop\runtime`. Your index: `%APPDATA%\app.roamindex.desktop\library` (change it in Library → Settings). Your photos are only read, never moved or changed. |
 | **Uninstall** | Settings → Apps → Backthen → Uninstall. Then delete the two `app.roamindex.desktop` folders above to remove the runtime and the index. |
 | **If setup fails** | Usually the connection dropped: click **Try again**, and it resumes. The details are in `%LOCALAPPDATA%\app.roamindex.desktop\logs\setup.log`. |
+| **If indexing looks stuck** | Click **Logs** at the bottom right of any screen: it shows what indexing is doing (the model download, files found, progress, machine load every 30 s, warnings and errors). **Download** saves the whole log as a text file in your Downloads folder to share. Each run's log is also kept in the library folder under `logs\`. |
 
 ## Build from source
 

@@ -23,6 +23,26 @@ def decode_image(src):
         return ImageOps.exif_transpose(im).convert("RGB")
 
 
+def _reduce_factor(w, h, margin):
+    """Largest s in (1, 2, 4, 8) that keeps long edge >= margin*THUMB_LONG_EDGE and short edge >= margin*MODEL_SIZE."""
+    s = 1
+    while (s < 8 and max(w, h) // (s * 2) >= margin * THUMB_LONG_EDGE
+           and min(w, h) // (s * 2) >= margin * MODEL_SIZE):
+        s *= 2
+    return s
+
+
+def decode_image_reduced(src, margin=1):
+    """Full decode, then a box reduction by the factor decode_image_draft would pick, for formats without a reduced
+    decode of their own (HEIC). Same contract as decode_image_draft: returns (image, oriented original size, s), and
+    pixel i of the result is the mean of original pixels [i*s, (i+1)*s). The thumbnail and model-input resizes then
+    run on a quarter to a sixteenth of the pixels (results/EXP_HEIC.md)."""
+    im = decode_image(src)
+    w, h = im.size
+    s = _reduce_factor(w, h, margin)
+    return (im.reduce(s) if s > 1 else im), (w, h), s
+
+
 def decode_image_draft(src, margin=1):
     """Reduced-size JPEG decode (libjpeg DCT scaling 1/2, 1/4 or 1/8).
 
@@ -35,10 +55,7 @@ def decode_image_draft(src, margin=1):
     with Image.open(src) as im:
         w, h = im.size
         orient = im.getexif().get(274)
-        s = 1
-        while (s < 8 and max(w, h) // (s * 2) >= margin * THUMB_LONG_EDGE
-               and min(w, h) // (s * 2) >= margin * MODEL_SIZE):
-            s *= 2
+        s = _reduce_factor(w, h, margin)
         if s > 1:
             im.draft("RGB", (w // s, h // s))
         im.load()

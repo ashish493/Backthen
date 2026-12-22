@@ -93,8 +93,9 @@ def disable_power_throttling():
 class Monitor:
     """Samples CPU, RSS, GPU, NVDEC, disk throughput (and an optional probe) every `interval` seconds."""
 
-    def __init__(self, interval=0.5, probe=None, keep_timeline=True):
+    def __init__(self, interval=0.5, probe=None, keep_timeline=True, on_row=None):
         self.interval, self._stop, self.probe, self.keep = interval, threading.Event(), probe, keep_timeline
+        self.on_row = on_row                              # called with every sample (the app's heartbeat)
         self.cpu, self.gpu, self.dec, self.timeline = [], [], [], []
         self.peak_rss = self.peak_vram = self.max_temp = self.max_clock = 0
         self.min_clock = 10**9
@@ -130,6 +131,11 @@ class Monitor:
                     pass
             if self.keep:
                 self.timeline.append(row)
+            if self.on_row:
+                try:
+                    self.on_row(row)
+                except Exception:  # noqa: BLE001
+                    pass
 
     def __enter__(self):
         self._d0 = disk_read_bytes()

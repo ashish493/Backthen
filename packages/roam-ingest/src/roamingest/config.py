@@ -21,7 +21,7 @@ class IngestConfig:
     video_prefetch_mb: int | None = None  # default: 256 on hdd, else 0
     cold: bool = False                   # evict files from the OS cache first (benchmarks)
     # photos
-    photo_decode: str = "draft"          # 'draft' (reduced-size JPEG decode) | 'full'
+    photo_decode: str = "draft"          # 'draft' (reduced-size JPEG decode, reduced HEIC) | 'full'
     photo_workers: int = 12
     raw_decode: str = "demosaic"         # RAW: "demosaic" (half-size LibRaw, default) | "preview" (embedded JPEG, opt-in)
     # videos (ADR-003, ADR-006)
@@ -89,7 +89,7 @@ def add_run_arguments(ap, roots=True):
     ap.add_argument("--storage", choices=["ssd", "hdd"], default="ssd")
     ap.add_argument("--readers", type=int, default=0, help="0 = auto (hdd: 1, ssd: 4)")
     ap.add_argument("--photo-decode", choices=["draft", "full"], default="draft",
-                    help="draft = reduced-size JPEG decode (optimised); full = exact reference decode")
+                    help="draft = reduced-size JPEG decode and box-reduced HEIC (optimised); full = exact reference decode")
     ap.add_argument("--photo-workers", type=int, default=12)
     ap.add_argument("--raw-decode", choices=["demosaic", "preview"], default="demosaic",
                     help="RAW photos: half-size demosaic (default) or the embedded JPEG preview (faster, rendered differently)")
