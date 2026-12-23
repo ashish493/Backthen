@@ -76,9 +76,11 @@ export function IngestShow({ ing }: { ing: IngestStatus }) {
   // before any file can be indexed the image model is loaded, and on a new computer downloaded first (~600 MB):
   // show that instead of a bar stuck at 0%
   const m = ing.model && ing.model.state !== "ready" ? ing.model : null;
+  // files found, but the indexing process is still starting up (its libraries load, then the model): no count yet
+  const prep = !ing.model && !ing.committed && ing.total != null && ing.phase === "ingesting";
   const dl = m?.state === "downloading" && m.total ? Math.min(1, (m.done || 0) / m.total) : null;
   const frac = m ? (dl ?? 0) : ing.total ? Math.min(1, (ing.committed || 0) / ing.total) : 0;
-  const known = m ? dl != null : ing.total != null;
+  const known = m ? dl != null : !prep && ing.total != null;
   const cur = slides[slides.length - 1]?.g;
   return (
     <div className="ingestshow" aria-live="polite">
@@ -109,6 +111,7 @@ export function IngestShow({ ing }: { ing: IngestStatus }) {
                 {m.mb_s ? ` · ${m.mb_s.toFixed(1)} MB/s` : ""}{m.eta_s != null && ` · about ${fmtDuration(m.eta_s)} left`}
                 {ing.total != null && ` · then ${fmtInt(ing.total)} files to index`}</>
             : m ? <>Loading the search model{ing.total != null && ` · ${fmtInt(ing.total)} files to index`}</>
+            : prep ? <>Getting ready to index {fmtInt(ing.total!)} files</>
             : ing.total != null
             ? <>{fmtInt(ing.committed || 0)} of {fmtInt(ing.total)} files{ing.eta_s != null && ` · about ${fmtDuration(ing.eta_s)} left`}</>
             : "Looking through your folders"}

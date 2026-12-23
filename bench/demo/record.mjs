@@ -1,6 +1,7 @@
 // Record a short scene of the app for a README GIF: Chrome DevTools screencast frames of one page area.
 // Needs the same setup as shoot.mjs (demo engine, UI on 127.0.0.1:1420, Edge/Chrome with --remote-debugging-port=9226).
-// usage: node bench/demo/record.mjs SCENE OUT_DIR       SCENE = search | memories | veil | replay | indexing
+// usage: [PICK=assetid,assetid,...] node bench/demo/record.mjs SCENE OUT_DIR       SCENE = search | memories | veil | replay | indexing
+// PICK (indexing): show these photos, in this order, rather than random ones from the demo library
 // writes OUT_DIR/<scene>/frame-*.jpg and meta.json (frame times, crop box); make_gif.py turns that into a GIF.
 import fs from "node:fs";
 import path from "node:path";
@@ -49,7 +50,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
 const list = await (await fetch("http://127.0.0.1:9226/json")).json();
-const ws = new WebSocket(list.find((t) => t.type === "page").webSocketDebuggerUrl);
+const ws = new WebSocket((list.find((t) => t.type === "page" && t.url.includes(":1420")) ?? list.find((t) => t.type === "page")).webSocketDebuggerUrl);
 let id = 0; const pending = new Map(); const frames = []; let recording = false, t0 = 0;
 ws.onmessage = (m) => {
   const d = JSON.parse(m.data);
@@ -72,6 +73,16 @@ const VW = sc.width ?? 1440, VH = sc.height ?? 900;
 await send("Page.bringToFront");                        // a hidden page doesn't advance animations
 await send("Emulation.setDeviceMetricsOverride", { width: VW, height: VH, deviceScaleFactor: 1, mobile: false });
 if (sc.fresh) { await js(`localStorage.clear()`); }     // no recent searches from earlier runs
+if (process.env.PICK) {                                 // indexing: these asset ids, in this order, instead of random ones
+  await send("Page.enable");
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const pick = ${JSON.stringify(process.env.PICK.split(","))},
+    f = window.fetch.bind(window);
+    window.fetch = async (u, o) => { const r = await f(String(u).replace(/(\\/api\\/ingest\\/glimpses\\?n=)\\d+/, "$1100"), o);
+      if (!String(u).includes("/api/ingest/glimpses")) return r;
+      const j = await r.json(), by = Object.fromEntries(j.items.map((g) => [g.asset_id, g]));
+      return new Response(JSON.stringify({ items: pick.map((a) => by[a]).filter(Boolean) }), { headers: { "Content-Type": "application/json" } }); };
+  })()` });
+}
 await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
 await send("Page.startScreencast", { format: "jpeg", quality: 85, everyNthFrame: 1 });
 await send("Page.navigate", { url: sc.url });
