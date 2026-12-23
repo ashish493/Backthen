@@ -12,6 +12,7 @@ import io
 import json
 import os
 import queue
+import random
 import shutil
 import sys
 import threading
@@ -78,6 +79,19 @@ def manifest_path(out_dir):
     """manifest.sqlite, or a legacy manifest.db (v0 benchmark outputs) if that is what the directory holds."""
     new, old = os.path.join(out_dir, MANIFEST_NAME), os.path.join(out_dir, "manifest.db")
     return old if (os.path.exists(old) and not os.path.exists(new)) else new
+
+
+def early_sample(todo, photos=40, videos=10, newest=400):
+    """A random few of the newest files still to index, for the app to show while nothing is indexed yet (the image
+    model loads, or downloads on a new computer, before the first file can be indexed). Only goes into the
+    `discovered` event: it never changes what is indexed or in which order."""
+    rnd = random.Random()
+    out = []
+    for kind, n in (("photo", photos), ("video", videos)):
+        pool = sorted((it for it in todo if it["kind"] == kind), key=lambda x: -x.get("mtime_ns", 0))[:newest]
+        out += [dict(path=it["path"], kind=kind) for it in rnd.sample(pool, min(n, len(pool)))]
+    rnd.shuffle(out)
+    return out
 
 
 class Ingestor:
@@ -197,7 +211,7 @@ class Ingestor:
                   f"{counts['sidecars']} sidecar files, {sum(counts['other_ext'].values())} other files, "
                   f"{n_resumed} already done, {n_moved} moved, {n_missing} missing, {len(todo)} to process")
         self._event("discovered", media=len(items), photos=n_ph, videos=len(items) - n_ph, to_process=len(todo),
-                    resumed=n_resumed, moved=n_moved, missing=n_missing)
+                    resumed=n_resumed, moved=n_moved, missing=n_missing, early=early_sample(todo))
 
         if a.cold:
             evict([it["path"] for it in todo])

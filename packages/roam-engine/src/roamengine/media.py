@@ -105,3 +105,18 @@ def frame_jpeg(path, t, max_edge=1280):
     out = _jpeg(im, 85)
     _cache.put(key, out)
     return out
+
+
+def moment_jpeg(path, max_edge=1280):
+    """A frame a third of the way into a video (past titles and fades), upright."""
+    key = ("m", path, max_edge)
+    hit = _cache.get(key)
+    if hit is not None:
+        return hit
+    import av
+    with av.open(path) as c:
+        s = c.streams.video[0]
+        dur = float(s.duration * s.time_base) if s.duration and s.time_base else (c.duration or 0) / 1e6
+    out = frame_jpeg(path, max(0.0, dur / 3), max_edge)
+    _cache.put(key, out)
+    return out

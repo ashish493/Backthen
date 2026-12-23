@@ -174,3 +174,30 @@ def test_people_results_survive_a_restart(engine, library):
                  [(str(c.asset_ids[1]), 1)])
     w3 = FaceWorker(engine, library[1], model_factory=lambda: None)
     assert not w3._load_people() and not w3.ready                       # faces changed since: re-group instead
+
+
+def test_memory_row_keeps_place_memories_when_few_are_shared():
+    day = lambda s: dt.datetime.fromisoformat(s).replace(tzinfo=dt.timezone.utc).timestamp()
+    # five months, 4 photos each (five month cards, no trips, nothing from this month in earlier years)
+    times = sum(([day(f"2025-0{m}-10")] * 4 for m in range(1, 6)), [])
+    cat = fake_cat(times)
+    day_of = (cat.t // 86400).astype(np.int64)
+    cands = memories.candidates(cat, [], today=dt.date(2026, 11, 24))
+    k = lambda cs: [c["key"] for c in cs]
+    every = k(memories.select(cands, day_of, lambda m: True))
+    assert len(every) == 5
+    month_of = lambda m: int(m[0]) // 4 + 1                          # asset index -> month of its card
+    has_people = lambda months_: (lambda m: month_of(m) in months_)
+    # 2 of 5 shared (40% >= 30%): shared memories only
+    row = memories.row(cands, day_of, has_people({1, 2}))
+    assert k(row) == ["m2025-02", "m2025-01"] and all(c["_checked"] for c in row)
+    # 1 of 5 shared (20% < 30%): the whole row stays, as place memories, all checked
+    row = memories.row(cands, day_of, has_people({3}))
+    assert k(row) == every and all(c["_checked"] for c in row)
+    # none checked yet: the whole row stays, marked unchecked (the app shows it as still refining)
+    row = memories.row(cands, day_of, lambda m: None)
+    assert k(row) == every and not any(c["_checked"] for c in row)
+    # partly checked, already 2 of 5 confirmed: shared-only (unchecked ones shown for now)
+    row = memories.row(cands, day_of, lambda m: True if month_of(m) in {1, 2} else None)
+    assert k(row) == every and sum(c["_checked"] for c in row) == 2
+    assert memories.row([], day_of, lambda m: True) == []

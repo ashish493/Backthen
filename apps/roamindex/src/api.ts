@@ -138,7 +138,7 @@ function qs(params: Record<string, unknown>) {
 }
 
 /** URL for <img>/<video> sources (the token travels as a query parameter there). */
-export function mediaUrl(kind: "thumb" | "preview" | "frame" | "media", id: string, params: Record<string, unknown> = {}) {
+export function mediaUrl(kind: "thumb" | "preview" | "frame" | "media" | "early", id: string, params: Record<string, unknown> = {}) {
   const p = qs(params);
   p.set("token", token);
   return `${base}/${kind}/${id}?${p}`;
@@ -179,6 +179,8 @@ export const api = {
   facesStatus: () => call<{ state: string; done: number; total: number; faces: number; people: number; error?: string }>("GET", "/api/faces/status"),
   storageGuess: (path: string) => call<{ storage: "ssd" | "hdd"; reason: string }>("GET", "/api/storage-guess", { path }),
   glimpses: (n = 24) => call<{ items: { asset_id: string; media_type: string; capture_time: string | null; capture_time_is_utc: boolean }[] }>("GET", "/api/ingest/glimpses", { n }),
+  /** Before anything is indexed: a few of the newest files the running index found (shown via mediaUrl("early", k)). */
+  earlyGlimpses: (n = 16) => call<{ items: { k: number; media_type: string }[] }>("GET", "/api/ingest/early", { n }),
   ingestCancel: () => call<IngestStatus>("POST", "/api/ingest/cancel", {}, {}),
   logs: (since = 0) => call<{ lines: LogLine[]; last: number; file: string | null; folder: string }>("GET", "/api/logs", { since }),
   logText: () => call<{ text: string; name: string }>("GET", "/api/logs/text"),

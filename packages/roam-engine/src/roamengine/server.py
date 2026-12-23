@@ -28,12 +28,12 @@ from .activity_log import ActivityLog, LogHandler
 from .engine import Engine, SearchFilters
 from .evaluation import Labels, evaluate
 from .ingest_manager import IngestManager
-from .media import PHOTO_MIME, VIDEO_MIME, frame_jpeg, preview_jpeg
+from .media import PHOTO_MIME, VIDEO_MIME, frame_jpeg, moment_jpeg, preview_jpeg
 
 ALLOWED_ORIGINS = {"http://tauri.localhost", "https://tauri.localhost", "tauri://localhost",
                    "http://localhost:1420", "http://127.0.0.1:1420"}
 ASSET_RE = r"([0-9a-f]{8,64})"
-HOME_RULES = 3       # bump when the rules for trips or memory cards change: an older disk copy is then not shown
+HOME_RULES = 4       # bump when the rules for trips or memory cards change: an older disk copy is then not shown
 
 
 def guess_storage(path):
@@ -122,6 +122,7 @@ class Api:
             ("GET", r"/api/faces/status$", lambda p, b: self.faces_status()),
             ("GET", r"/api/storage-guess$", lambda p, b: guess_storage(p.get("path", ""))),
             ("GET", r"/api/ingest/glimpses$", lambda p, b: dict(items=self.glimpses(_int(p, "n", 24, 100)))),
+            ("GET", r"/api/ingest/early$", lambda p, b: dict(items=self.ingest.early_items(_int(p, "n", 16, 50)))),
             ("GET", r"/api/labels/queries$", lambda p, b: dict(queries=self.labels.queries())),
             ("POST", r"/api/labels/queries$", self.add_query),
             ("DELETE", r"/api/labels/queries/(\d+)$", self.delete_query),
@@ -324,9 +325,10 @@ class Api:
         e, cat, st = self.engine, self.engine.cat, h["st"]
         town_covers = e.town_covers(st["towns"], wait=not h.get("towns_pending"))
         trip_cov = [e.trip_covers(t["_members"], h["town_vec"].get(t["_town"])) for t in st["trips"]]
-        # the row: shared memories only (unless --memories-solo-ok), and never the same day on two cards
+        # the row: shared memories only when enough of it is shared, else place memories too (memories.row; with
+        # --memories-solo-ok always all), and never the same day on two cards
         shared = (lambda m: True) if self.memories_solo_ok else e.shared
-        h["cards"] = memories.select(h["cands"], h["day_of"], shared)
+        h["cards"] = memories.row(h["cands"], h["day_of"], shared)
         for c in h["cards"]:
             ids = (e.trip_covers(c["_members"], h["town_vec"].get(c["_town"])) if c["kind"] == "trip"
                    else e.memory_covers(c["_members"], 3))
@@ -564,6 +566,11 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(rf"/(thumb|preview|frame|media)/{ASSET_RE}", u.path)
             if m and method == "GET":
                 return self._binary(m.group(1), m.group(2), params)
+            m = re.fullmatch(r"/early/(\d{1,4})", u.path)
+            if m and method == "GET":                    # a file of the running index, before it is indexed
+                path, kind = self.api.ingest.early_path(int(m.group(1)))
+                data = moment_jpeg(path, 1280) if kind == "video" else preview_jpeg(path, 1280)
+                return self._send(200, data, "image/jpeg")
             body = {}
             if method == "POST":
                 n = int(self.headers.get("Content-Length") or 0)

@@ -3,8 +3,9 @@ busiest months -- and never the same day on two cards.
 
 candidates() lists possible cards in that order; select() walks them, takes away days an earlier card already
 holds, and keeps a card only if it still has enough photos and is *shared* (at least one of its best photos shows
-two or more people; the check is supplied by the engine). Covers are chosen separately. Private fields start with an
-underscore and never reach the API.
+two or more people; the check is supplied by the engine). row() decides whether the row keeps shared memories only
+or, when too few of its cards have people, its place memories as well. Covers are chosen separately. Private fields
+start with an underscore and never reach the API.
 """
 import datetime as dt
 
@@ -13,6 +14,7 @@ import numpy as np
 MAX_CARDS = 12
 FIRST = 4            # candidates whose faces are checked before anything else
 MIN_PHOTOS = dict(trip=6, ago=3, month=3)
+SHARED_MIN = 0.3     # the row keeps only memories with people when at least this share of its cards have them
 
 
 def months(cat):
@@ -73,6 +75,23 @@ def select(cands, day_of, shared, max_cards=MAX_CARDS):
         taken.update(np.unique(day_of[m]).tolist())
     by_kind = lambda k: [c for c in out if c["kind"] == k]
     return by_kind("trip") + by_kind("ago") + sorted(by_kind("month"), key=lambda c: c["from"], reverse=True)
+
+
+def row(cands, day_of, shared, max_cards=MAX_CARDS, min_share=SHARED_MIN):
+    """The memory row. First the row as it would be without the people check (places and scenery included). If at
+    least min_share of those cards are shared (2+ people), the row keeps shared memories only (select() with the
+    check). Otherwise it keeps all of them, as place memories: a library with few group photos keeps its row instead
+    of watching the cards disappear one by one as the face pass checks them. While checks are still coming in the
+    full row stays, and switches to shared-only once enough cards are confirmed shared. Deterministic."""
+    base = select(cands, day_of, lambda m: True, max_cards)
+    if not base:
+        return base
+    verdicts = [shared(c["_members"]) for c in base]
+    if sum(v is True for v in verdicts) >= min_share * len(base):
+        return select(cands, day_of, shared, max_cards)
+    for c, v in zip(base, verdicts):
+        c["_checked"] = v is not None
+    return base
 
 
 def public(cards_):

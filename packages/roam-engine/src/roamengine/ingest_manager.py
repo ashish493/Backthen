@@ -6,6 +6,7 @@ which the app shows in its log panel and which is kept per run in `<library>/log
 import collections
 import json
 import os
+import random
 import subprocess
 import sys
 import threading
@@ -34,6 +35,7 @@ class IngestManager:
         self.python = python or sys.executable
         self.proc = None
         self.state = dict(running=False)
+        self.early = []                                  # newest files of the current run, before any is indexed
         self.lock = threading.RLock()                    # status() is also called with it held (start)
         self.log = log or ActivityLog()
 
@@ -54,6 +56,7 @@ class IngestManager:
             if storage not in ("ssd", "hdd"):
                 raise ValueError("storage must be 'ssd' or 'hdd'")
             cfg = dict(roots=roots, out_dir=self.library, storage=storage, **(extra or {}))
+            self.early = []
             flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
             # The model download (first run only): its own progress bars would flood the log (\r updates), and the
             # Xet transfer writes the file in a few large jumps at the end, so the app could show no progress for
@@ -80,6 +83,20 @@ class IngestManager:
             t_err.start()
             threading.Thread(target=self._pump, args=(self.proc, tail, t_err), daemon=True).start()
             return self.status()
+
+    def early_items(self, n):
+        """Up to n of the current run's sampled files as (index, kind), for previews while nothing is indexed yet.
+        Indexes only: the app never sends a path, and only these files can be shown this way."""
+        with self.lock:
+            idx = list(range(len(self.early)))
+        random.shuffle(idx)
+        return [dict(k=k, media_type=self.early[k]["kind"]) for k in idx[:n]]
+
+    def early_path(self, k):
+        with self.lock:
+            if not 0 <= k < len(self.early):
+                raise KeyError(k)
+            return self.early[k]["path"], self.early[k]["kind"]
 
     def _drain_stderr(self, proc, tail):
         """Keep the last lines of stderr (always drained, so the child can never block on a full pipe): into the
@@ -169,6 +186,7 @@ class IngestManager:
             with self.lock:
                 s = self.state
                 if kind == "discovered":
+                    self.early = [e for e in (ev.pop("early", None) or []) if isinstance(e, dict) and e.get("path")]
                     s.update(phase="ingesting", media=ev.get("media"), total=ev.get("to_process"),
                              skipped=ev.get("media", 0) - (ev.get("to_process") or 0), work_started=time.time())
                 elif kind == "model_loading":

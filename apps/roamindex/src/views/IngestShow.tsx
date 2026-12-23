@@ -3,7 +3,10 @@ import { api, fmtBytes, fmtDuration, fmtInt, mediaUrl, type IngestStatus } from 
 import { Icon } from "../components";
 import { useRotating } from "../nostalgia";
 
-type Glimpse = { asset_id: string; media_type: string; capture_time: string | null; capture_time_is_utc: boolean };
+/** An indexed item, or (early) a newest file of the running index shown before anything is indexed. */
+type Glimpse = { asset_id: string; media_type: string; capture_time: string | null; capture_time_is_utc: boolean; early?: number };
+
+const srcOf = (g: Glimpse) => g.early != null ? mediaUrl("early", String(g.early)) : mediaUrl("thumb", g.asset_id);
 
 const SLIDE_MS = 4500;          // each photo stays this long; the crossfade takes 1.2 s of it
 const REFILL_MS = 20000;        // fetch a fresh random batch (includes what was indexed since)
@@ -20,7 +23,9 @@ const when = (g: Glimpse) => {
 
 /** Slideshow of random photos and video frames that are already indexed, shown while indexing runs,
  *  with nostalgic status words and the progress underneath. Thumbnails come from the library, so the
- *  slideshow never reads the source drive the indexer is busy with. */
+ *  slideshow never reads the source drive the indexer is busy with. Before the first file is indexed (the image
+ *  model loads, or downloads on a new computer, for seconds to minutes) it shows a few of the newest files found
+ *  instead: all fetched at once while the drive is idle, then reused, until indexed thumbnails exist. */
 export function IngestShow({ ing }: { ing: IngestStatus }) {
   const [pool, setPool] = useState<Glimpse[]>([]);
   const [slides, setSlides] = useState<{ g: Glimpse; key: number }[]>([]);
@@ -34,8 +39,21 @@ export function IngestShow({ ing }: { ing: IngestStatus }) {
   useEffect(() => {
     let alive = true;
     let timer: number | undefined;
+    let early = false;
+    const loadEarly = () => api.earlyGlimpses(16).then((r) => {
+      if (!alive || early || !r.items.length) return;
+      early = true;
+      const items = r.items.map((e) => ({ asset_id: "", media_type: e.media_type, capture_time: null,
+                                          capture_time_is_utc: false, early: e.k }));
+      items.forEach((g) => { new Image().src = srcOf(g); });   // read them now, while the drive is idle
+      setPool((p) => (p.length && p[0].early == null ? p : items));
+    }).catch(() => {});
     const load = () => api.glimpses(24)
-      .then((r) => { if (alive && r.items.length) setPool(r.items); return r.items.length; })
+      .then((r) => {
+        if (alive && r.items.length) setPool(r.items);
+        else if (alive && !early) loadEarly();
+        return r.items.length;
+      })
       .catch(() => 0)
       .then((n) => { if (alive) timer = window.setTimeout(load, n ? REFILL_MS : FIRST_MS); });
     load();
@@ -48,7 +66,7 @@ export function IngestShow({ ing }: { ing: IngestStatus }) {
       const g = pool[next.current++ % pool.length];
       const img = new Image();                       // decode first, then fade in: no half-loaded frames
       img.onload = img.onerror = () => setSlides((s) => [...s.slice(-1), { g, key: next.current }]);
-      img.src = mediaUrl("thumb", g.asset_id);
+      img.src = srcOf(g);
     };
     if (!slides.length) show();
     const id = setInterval(show, SLIDE_MS);
@@ -66,14 +84,14 @@ export function IngestShow({ ing }: { ing: IngestStatus }) {
     <div className="ingestshow" aria-live="polite">
       {slides.map(({ g, key }, i) => (
         <div key={key} className={`slide ${i === slides.length - 1 ? "in" : "out"}`}>
-          <img className="backdrop" src={mediaUrl("thumb", g.asset_id)} alt="" />
-          <img className="photo" src={mediaUrl("thumb", g.asset_id)} alt="" />
+          <img className="backdrop" src={srcOf(g)} alt="" />
+          <img className="photo" src={srcOf(g)} alt="" />
         </div>
       ))}
       <div className="showshade" />
       {cur && (
         <div className="slidecap">
-          {cur.media_type === "video" && <><Icon.play />From a video · </>}{when(cur) ?? "Undated"}
+          {cur.media_type === "video" && <><Icon.play />From a video · </>}{cur.early != null ? "Just found" : when(cur) ?? "Undated"}
         </div>
       )}
       <div className="showinfo">
