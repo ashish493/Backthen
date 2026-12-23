@@ -213,24 +213,24 @@ Exact search is fast enough at this scale, so there is no approximate index yet 
 
 No Python, no command line.
 
-1. **Download** `Backthen_0.1.0_x64-setup.exe` from the [Releases page](https://github.com/ashish493/Backthen/releases).
+1. **Download** `Backthen_0.1.1_x64-setup.exe` from the [Releases page](https://github.com/ashish493/Backthen/releases).
 2. **Run it.** Windows may show *"Windows protected your PC"*, because the installer isn't code-signed yet (signing costs money; it's on the list). Click **More info → Run anyway**. To check the file first:
-   - VirusTotal scan of v0.1.0: [report](https://www.virustotal.com/gui/file/c3c4d09b3f08d2d84b3da123c520c9d1b77f70adedbc36f7073344fb0d0f867e)
-   - SHA-256 of v0.1.0: `C3C4D09B3F08D2D84B3DA123C520C9D1B77F70ADEDBC36F7073344FB0D0F867E`. Compare it with `Get-FileHash .\Backthen_0.1.0_x64-setup.exe` in PowerShell.
+   - SHA-256 of v0.1.1: `0DBEE224EAC346E8CC0E8A32BC3B29D87A4D9BDDDB5C67173B3BB81E336C1B93`. Compare it with `Get-FileHash .\Backthen_0.1.1_x64-setup.exe` in PowerShell.
 3. **First start: one-time online setup (about 10 to 30 minutes).** The installer is small (17 MB) because it doesn't include the heavy libraries. On first launch, Backthen downloads and installs them into its own private folder:
    - a private copy of Python 3.13 (it doesn't touch any Python you already have);
    - PyTorch, about 2.5 GB with NVIDIA GPU support (picked automatically when an NVIDIA card is found), much smaller without;
-   - the other Python libraries from PyPI (OpenCLIP, NumPy, Pillow, OpenCV, PyAV and others).
+   - the other Python libraries from PyPI (OpenCLIP, NumPy, Pillow, OpenCV, PyAV, ONNX Runtime and others).
 
    You need a working internet connection and about 5 GB of free disk with a GPU (about 1.5 GB without). Most of the time goes on the PyTorch download, so on a slow connection it takes longer. A progress bar shows each step. If the connection drops, click **Try again** and it carries on. Only these libraries are downloaded. Nothing of yours is uploaded.
-4. **Add a folder** of photos and videos. Backthen indexes it (the first run takes a while for a big archive; you can stop and resume). Then search, browse your trips and memories. The very first index also downloads the search model (605 MB, once); the indexing screen shows its progress, and photos start appearing as soon as it is done.
+4. **Add a folder** of photos and videos. Backthen indexes it (the first run takes a while for a big archive; you can stop and resume). Then search, browse your trips and memories. The very first index also downloads the search model (605 MB, once); the indexing screen shows its progress and, meanwhile, some of your newest photos and video moments.
 
 | | |
 |---|---|
 | **Works on** | Windows 10 or 11, 64-bit, 8 GB RAM or more. An NVIDIA GPU is optional and makes indexing faster. |
 | **What it downloads, once** | Python (python-build-standalone, via [uv](https://github.com/astral-sh/uv)), PyTorch from download.pytorch.org, Python packages from PyPI, then on first indexing the CLIP model from Hugging Face and the face models from the OpenCV model zoo. After that it runs offline. |
 | **Where things live** | The app: `%LOCALAPPDATA%\Backthen`. Its runtime: `%LOCALAPPDATA%\app.roamindex.desktop\runtime`. Your index: `%APPDATA%\app.roamindex.desktop\library` (change it in Library → Settings). Your photos are only read, never moved or changed. |
-| **Uninstall** | Settings → Apps → Backthen → Uninstall. Then delete the two `app.roamindex.desktop` folders above to remove the runtime and the index. |
+| **Updating** | Run the new installer over the old version. The first start after an update sets up the private Python environment again, which downloads PyTorch again (about 15 to 30 minutes). Your index and settings are kept. |
+| **Uninstall** | Settings → Apps → Backthen → Uninstall. Then delete the two `app.roamindex.desktop` folders above to remove the runtime and the index, and `%LOCALAPPDATA%\Backthen` if it is still there (it keeps the downloaded face models). |
 | **If setup fails** | Usually the connection dropped: click **Try again**, and it resumes. The details are in `%LOCALAPPDATA%\app.roamindex.desktop\logs\setup.log`. |
 | **If indexing looks stuck** | Click **Logs** at the bottom right of any screen: it shows what indexing is doing (the model download, files found, progress, machine load every 30 s, warnings and errors). **Download** saves the whole log as a text file in your Downloads folder to share. Each run's log is also kept in the library folder under `logs\`. |
 
