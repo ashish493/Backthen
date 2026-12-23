@@ -1,6 +1,6 @@
 [package]
 name = "roamindex"
-version = "0.1.1"
+version = "0.1.2"
 description = "RoamIndex: local search over your photo and video archive"
 edition = "2021"
 

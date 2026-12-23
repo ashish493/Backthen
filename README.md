@@ -213,9 +213,9 @@ Exact search is fast enough at this scale, so there is no approximate index yet 
 
 No Python, no command line.
 
-1. **Download** `Backthen_0.1.1_x64-setup.exe` from the [Releases page](https://github.com/ashish493/Backthen/releases).
+1. **Download** `Backthen_0.1.2_x64-setup.exe` from the [Releases page](https://github.com/ashish493/Backthen/releases).
 2. **Run it.** Windows may show *"Windows protected your PC"*, because the installer isn't code-signed yet (signing costs money; it's on the list). Click **More info → Run anyway**. To check the file first:
-   - SHA-256 of v0.1.1: `0DBEE224EAC346E8CC0E8A32BC3B29D87A4D9BDDDB5C67173B3BB81E336C1B93`. Compare it with `Get-FileHash .\Backthen_0.1.1_x64-setup.exe` in PowerShell.
+   - SHA-256 of v0.1.2: `A438B0071A0BA2E0031CF2B6CA9DF2B567A81F8C382B3A0B901A7C7CD6F9B95D`. Compare it with `Get-FileHash .\Backthen_0.1.2_x64-setup.exe` in PowerShell.
 3. **First start: one-time online setup (about 10 to 30 minutes).** The installer is small (17 MB) because it doesn't include the heavy libraries. On first launch, Backthen downloads and installs them into its own private folder:
    - a private copy of Python 3.13 (it doesn't touch any Python you already have);
    - PyTorch, about 2.5 GB with NVIDIA GPU support (picked automatically when an NVIDIA card is found), much smaller without;
