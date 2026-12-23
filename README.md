@@ -241,6 +241,7 @@ For developers. Requirements: Windows 10/11 (developed and tested there), Python
 ```bash
 python -m venv .venv && .venv\Scripts\activate
 pip install -e packages/roam-ingest -e packages/roam-engine
+pip install -e "packages/roam-ingest[onnx]"   # without an NVIDIA GPU: the image model via ONNX Runtime, ~1.3x faster
 
 # index a folder (resumable; --storage hdd for a hard drive)
 roamingest run "D:\Photos" --out-dir D:\backthen_library --storage ssd

@@ -20,6 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 raw = ["rawpy"]
+onnx = ["onnxruntime", "onnx"]          # the model on the CPU via ONNX Runtime (--cpu-runtime auto picks it up)
 gpu-monitor = ["nvidia-ml-py"]
 test = ["pytest"]
 

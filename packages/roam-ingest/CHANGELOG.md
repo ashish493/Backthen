@@ -1,6 +1,24 @@
 # Changelog
 
 ## Unreleased
+- **Faster indexing without an NVIDIA GPU: the image model runs in ONNX Runtime on the CPU** (`results/EXP_CPU_EMBED.md`).
+  New `--cpu-runtime auto|onnx|torch` (default `auto`): when the model is on the CPU and `onnxruntime` + `onnx` are
+  installed (extra `roamingest[onnx]`; the installer adds them, about 21 MB), the visual tower is exported to ONNX
+  once (about 12 s, 335 MB, kept beside the Hugging Face cache or in `$ROAM_ONNX_CACHE`), checked against PyTorch, and
+  run by ONNX Runtime with one thread per physical core and no spin-waiting. Cold first index of the 7,320-file public
+  set on a 16-thread laptop CPU: 353 to 364 s instead of 492 to 495 s (1.38x), at 57 to 62% CPU instead of 73%.
+  Embeddings agree with PyTorch's at cosine ≥ 0.99999 and keep the same `model_id`; public retrieval is unchanged. Any failure on that path falls back to PyTorch; the GPU path is
+  unchanged. `model_ready` events and run reports now carry `runtime`.
+- **Opt-in: the image model on an integrated GPU through DirectML (`--device dml`).** Needs `onnxruntime-directml`
+  instead of `onnxruntime`. Same fp32 graph as the CPU path, checked against PyTorch every time it loads, CPU
+  fallback on any failure. Cold first index of the public set on an Intel UHD iGPU: 253 s (1.95x the old CPU path,
+  1.42x ONNX Runtime on the CPU) with the CPU 17% busy and identical retrieval. `--dml-device auto|<index>|<name>`;
+  the adapter is looked up in-process, because DirectML's numbering changes once NVDEC is loaded. Opt-in until it
+  has been measured on more GPUs (`results/EXP_CPU_EMBED.md`, section 6).
+- **GPU: each batch is one CUDA graph replay.** The fixed-shape forward pass is captured once at load; vectors are
+  bit-identical. Photos embed 1.33x faster inside the pipeline (warm MS-COCO 5k: 8.4–9.0 s instead of 11.6–12.0 s);
+  the cold public set 4% faster (63.9–64.7 s instead of 66.8–67.2 s), now limited by photo decoding
+  (`results/EXP_CUDA_GRAPH.md`). Falls back to step-by-step if capture fails.
 - **The first index on a new computer no longer looks stuck.** Before any file can be embedded, the image model is
   downloaded once (605 MB for the default). That download was silent: the app showed "0 of N files" and no photos
   for its whole length, hours on a slow connection. RoamIngest now reports it: `model_loading` (with `download`),

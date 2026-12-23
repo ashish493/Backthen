@@ -42,6 +42,10 @@ ftfy==6.3.1
 regex==2026.11.19
 opencv-python-headless==5.1.0.95
 rawpy==0.28.0
+# The image model on computers without an NVIDIA GPU: ONNX Runtime, about 1.3x PyTorch's speed on the CPU
+# (results/EXP_CPU_EMBED.md); onnx exports the graph once. About 21 MB of downloads with their dependencies.
+onnxruntime==1.32.0
+onnx==1.24.0
 """
 
 HERE = os.path.dirname(os.path.abspath(__file__))

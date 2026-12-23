@@ -49,7 +49,9 @@ class IngestConfig:
     schedule: str = "mixed"              # 'mixed' | 'phased'
     batch: int = 64
     model: str = "ViT-B-32/laion2b_s34b_b79k"   # OpenCLIP <arch>/<pretrained>; 224 px, CLIP mean/std only
-    device: str = "auto"                 # 'auto' | 'cuda' | 'cpu'
+    device: str = "auto"                 # 'auto' | 'cuda' | 'cpu' | 'dml' (DirectML GPU, opt-in)
+    dml_device: str = "auto"             # DirectML adapter: 'auto' (most dedicated memory), an index, or part of its name
+    cpu_runtime: str = "auto"            # model on the CPU: 'auto' (ONNX Runtime if installed) | 'onnx' | 'torch'
     # probing
     probe: bool = True                   # EXIF / container / sidecar metadata
     sidecars: bool = True
@@ -100,7 +102,13 @@ def add_run_arguments(ap, roots=True):
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--model", default="ViT-B-32/laion2b_s34b_b79k",
                     help="OpenCLIP image model as <arch>/<pretrained> (224 px input, CLIP mean/std)")
-    ap.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
+    ap.add_argument("--device", choices=["auto", "cuda", "cpu", "dml"], default="auto",
+                    help="dml = a DirectX 12 GPU through DirectML (needs onnxruntime-directml), e.g. an integrated GPU")
+    ap.add_argument("--dml-device", default="auto",
+                    help="DirectML adapter: auto (the one with the most dedicated memory), an index, or part of its name")
+    ap.add_argument("--cpu-runtime", choices=["auto", "onnx", "torch"], default="auto",
+                    help="runtime for the image model when it runs on the CPU: auto = ONNX Runtime if installed "
+                         "(about 1.3x faster, same embeddings to cosine 0.99999), else PyTorch")
     ap.add_argument("--max-frames", type=int, default=32)
     ap.add_argument("--max-decode-frames", type=int, default=20000)
     ap.add_argument("--video-timeout", type=float, default=300.0, help="safety net only (non-deterministic)")

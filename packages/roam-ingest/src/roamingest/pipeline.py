@@ -262,13 +262,16 @@ class Ingestor:
         watch = DownloadWatch(arch, pre, lambda **kw: self._event("model_download", **kw)).start() if cached is False else None
         t = time.perf_counter()
         try:
-            emb = cls(self.a.batch, self.a.device, arch, pre)
+            kw = dict(dml_device=self.a.dml_device) if self.a.device == "dml" else {}
+            emb = cls(self.a.batch, self.a.device, arch, pre, cpu_runtime=self.a.cpu_runtime, log=self._log, **kw)
         finally:
             if watch:
                 watch.stop()
         load_s = round(time.perf_counter() - t, 1)
-        self._event("model_ready", model=f"{arch}/{pre}", device=emb.device, load_s=load_s)
-        self._log(f"image model ready on {emb.device} in {load_s} s")
+        runtime = getattr(emb, "runtime", "torch")
+        extra = dict(adapter=emb.adapter) if getattr(emb, "adapter", None) else {}
+        self._event("model_ready", model=f"{arch}/{pre}", device=emb.device, runtime=runtime, load_s=load_s, **extra)
+        self._log(f"image model ready on {emb.device}" + (f" ({runtime})" if runtime != "torch" else "") + f" in {load_s} s")
         return emb
 
     def _heartbeat(self, row):
@@ -807,7 +810,8 @@ class Ingestor:
         tot_bytes = sum(k["bytes"] for k in kinds.values())
         cfg = a.public()
         cfg.update(readers=self.readers_n, power_plan=power_plan_name(), model_id=self.model_id,
-                   device=self.emb.device if self.emb else None)
+                   device=self.emb.device if self.emb else None,
+                   runtime=getattr(self.emb, "runtime", "torch") if self.emb else None)
         rep = dict(
             tag=a.tag, roamingest_version=__version__, run_id=self.run_id, wall_s=round(wall, 2),
             files_processed=len(recs), files_resumed_skipped=n_resumed, files_moved=n_moved, files_missing=n_missing,
