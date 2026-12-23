@@ -64,7 +64,11 @@ class IngestManager:
             self.log.open_run_file(os.path.join(self.library, "logs"))
             self.log.add(f"Indexing started: {', '.join(roots)} (drive setting: "
                          f"{'internal SSD' if storage == 'ssd' else 'hard drive / external'})", src="ingest")
+            # stdin=DEVNULL: under the desktop app the engine's stdin is a pipe that a thread keeps reading
+            # (--exit-with-parent). A child that inherits it hangs at Python start-up on Windows (a pending
+            # synchronous read on a pipe blocks the child's checks of its standard handles), so indexing never began.
             self.proc = subprocess.Popen([self.python, "-m", "roamengine.ingest_worker", json.dumps(cfg)],
+                                         stdin=subprocess.DEVNULL,
                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1,
                                          creationflags=flags, env=env, encoding="utf-8", errors="replace")
             now = time.time()

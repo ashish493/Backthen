@@ -52,6 +52,9 @@ export function Onboarding({ library, onDone, onSkip }: { library: string; onDon
     let alive = true;
     const tick = () => api.ingestStatus().then((s) => {
       if (!alive) return;
+      // A run this screen did not start (already going when it opened, or started from elsewhere) is adopted, so its
+      // end is seen too: otherwise the last "running" status stayed on screen at 100% and the view never moved on.
+      if (s.running) started.current = true;
       if (s.running || started.current) setIng(s);
       if (started.current && !s.running && s.phase === "done") api.library().then((l) => alive && setCounts({ photos: l.photos, videos: l.videos })).catch(() => {});
     }).catch(() => {});

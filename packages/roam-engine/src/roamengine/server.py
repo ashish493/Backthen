@@ -47,6 +47,7 @@ def guess_storage(path):
           "$p = Get-PhysicalDisk | Where-Object DeviceId -eq $d.Number; \"$($d.BusType)|$($p.MediaType)\"")
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True,
+                           stdin=subprocess.DEVNULL,           # never the app's pipe (see IngestManager.start)
                            text=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
         bus, media = (r.stdout.strip().split("|") + ["", ""])[:2]
     except (OSError, subprocess.TimeoutExpired):
