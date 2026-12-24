@@ -55,3 +55,13 @@ def test_features_reward_known_and_penalise_prominent_strangers():
 def test_no_faces():
     assert faces.cluster(np.zeros((0, 128), np.float32), np.zeros(0, bool)).size == 0
     assert faces.recurring(np.array([], int), np.array([])) == {}
+
+
+def test_models_dir_follows_roam_models(monkeypatch, tmp_path):
+    """The desktop app keeps the face models in its data folder (inside the install folder) via $ROAM_MODELS."""
+    from roamengine import faces
+    monkeypatch.setenv("ROAM_MODELS", str(tmp_path / "models"))
+    assert faces.models_dir() == str(tmp_path / "models")
+    monkeypatch.delenv("ROAM_MODELS")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert faces.models_dir() == str(tmp_path / "Backthen" / "models")

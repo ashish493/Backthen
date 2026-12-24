@@ -47,6 +47,9 @@ NO_VECTOR = np.zeros(128, np.float32)                # stored for faces not wort
 
 
 def models_dir():
+    """$ROAM_MODELS (the desktop app sets it to its data folder), else a per-user folder."""
+    if os.environ.get("ROAM_MODELS"):
+        return os.environ["ROAM_MODELS"]
     base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~/.local/share")
     return os.path.join(base, "Backthen", "models")
 

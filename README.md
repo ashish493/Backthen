@@ -213,9 +213,9 @@ Exact search is fast enough at this scale, so there is no approximate index yet 
 
 No Python, no command line.
 
-1. **Download** `Backthen_0.1.2_x64-setup.exe` from the [Releases page](https://github.com/ashish493/Backthen/releases).
+1. **Download** `Backthen_0.1.3_x64-setup.exe` from the [Releases page](https://github.com/ashish493/Backthen/releases).
 2. **Run it.** Windows may show *"Windows protected your PC"*, because the installer isn't code-signed yet (signing costs money; it's on the list). Click **More info → Run anyway**. To check the file first:
-   - SHA-256 of v0.1.2: `A438B0071A0BA2E0031CF2B6CA9DF2B567A81F8C382B3A0B901A7C7CD6F9B95D`. Compare it with `Get-FileHash .\Backthen_0.1.2_x64-setup.exe` in PowerShell.
+   - SHA-256 of v0.1.3: `0852D4DF6ADD907D2E9C29348B1CC44ADCE5B310857F61A1A99CDD634D07425D`. Compare it with `Get-FileHash .\Backthen_0.1.3_x64-setup.exe` in PowerShell.
 3. **First start: one-time online setup (about 10 to 30 minutes).** The installer is small (17 MB) because it doesn't include the heavy libraries. On first launch, Backthen downloads and installs them into its own private folder:
    - a private copy of Python 3.13 (it doesn't touch any Python you already have);
    - PyTorch, about 2.5 GB with NVIDIA GPU support (picked automatically when an NVIDIA card is found), much smaller without;
@@ -228,10 +228,10 @@ No Python, no command line.
 |---|---|
 | **Works on** | Windows 10 or 11, 64-bit, 8 GB RAM or more. An NVIDIA GPU is optional and makes indexing faster. |
 | **What it downloads, once** | Python (python-build-standalone, via [uv](https://github.com/astral-sh/uv)), PyTorch from download.pytorch.org, Python packages from PyPI, then on first indexing the CLIP model from Hugging Face and the face models from the OpenCV model zoo. After that it runs offline. |
-| **Where things live** | The app: `%LOCALAPPDATA%\Backthen`. Its runtime: `%LOCALAPPDATA%\app.roamindex.desktop\runtime`. Your index: `%APPDATA%\app.roamindex.desktop\library` (change it in Library → Settings). Your photos are only read, never moved or changed. |
-| **Updating** | Run the new installer over the old version. The first start after an update sets up the private Python environment again, which downloads PyTorch again (about 15 to 30 minutes). Your index and settings are kept. |
-| **Uninstall** | Settings → Apps → Backthen → Uninstall. Then delete the two `app.roamindex.desktop` folders above to remove the runtime and the index, and `%LOCALAPPDATA%\Backthen` if it is still there (it keeps the downloaded face models). |
-| **If setup fails** | Usually the connection dropped: click **Try again**, and it resumes. The details are in `%LOCALAPPDATA%\app.roamindex.desktop\logs\setup.log`. |
+| **Where things live** | Everything Backthen downloads or writes stays in the folder you install it to (default `%LOCALAPPDATA%\Backthen`), so pick a roomy drive in the installer: the app itself, and its `data` folder with the private Python runtime (about 5 GB with an NVIDIA GPU, 1.5 GB without), the search and face models (about 650 MB), your index (`data\library`, roughly 200 MB per 5,000 photos; you can move it in Library → Settings), logs and temp files. Nothing goes to other folders on C:. Your photos are only read, never moved or changed. |
+| **Updating** | Run the new installer over the old version. The first start after an update sets up the private Python environment again, which downloads PyTorch again (about 15 to 30 minutes). Your index and settings are kept. Updating from 0.1.2 or earlier also moves your index, settings and face models from the old folders under `%APPDATA%` and `%LOCALAPPDATA%` into the install folder, and deletes the old runtime there. |
+| **Uninstall** | Settings → Apps → Backthen → Uninstall. It removes the app and the runtime. Tick **Delete the application data** to remove your index, settings and models too; otherwise they stay in the install folder's `data` folder for a later reinstall. |
+| **If setup fails** | Usually the connection dropped: click **Try again**, and it resumes. The details are in `data\logs\setup.log` in the install folder. |
 | **If indexing looks stuck** | Click **Logs** at the bottom right of any screen: it shows what indexing is doing (the model download, files found, progress, machine load every 30 s, warnings and errors). **Download** saves the whole log as a text file in your Downloads folder to share. Each run's log is also kept in the library folder under `logs\`. |
 
 ## Build from source
